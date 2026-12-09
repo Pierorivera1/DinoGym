@@ -10,9 +10,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -119,7 +119,8 @@ private fun HistoryRowItem(row: HistoryRow, onClick: () -> Unit) {
     val description = listOfNotNull(open, sets, bestTag).joinToString(", ")
     ListRow(onClick, description) {
         Column(
-            Modifier.size(48.dp).clip(SteppedShape).background(colors.surface2),
+            // 48dp square at the default font; grows with a large one instead of cutting the date.
+            Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(SteppedShape).background(colors.surface2),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
@@ -208,7 +209,8 @@ private fun ProgressRowItem(row: ProgressListRow, onClick: () -> Unit) {
 
 /**
  * A tappable 64dp list row as in the history mock: `surface` fill, `surface2` border, stepped.
- * The whole row is one button; [description] is what a screen reader says for it.
+ * The whole row is one button; [description] is what a screen reader says for it. 64dp is a
+ * floor: a large system font makes the row taller instead of cutting its text (decision 127).
  */
 @Composable
 private fun ListRow(onClick: () -> Unit, description: String, content: @Composable RowScope.() -> Unit) {
@@ -216,7 +218,7 @@ private fun ListRow(onClick: () -> Unit, description: String, content: @Composab
     Row(
         Modifier
             .fillMaxWidth()
-            .height(64.dp)
+            .heightIn(min = 64.dp)
             .clip(SteppedShape)
             .background(colors.surface)
             .steppedBorder(colors.surface2)
@@ -225,7 +227,7 @@ private fun ListRow(onClick: () -> Unit, description: String, content: @Composab
                 contentDescription = description
                 role = Role.Button
             }
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = 8.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         content = content,

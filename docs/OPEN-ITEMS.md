@@ -83,7 +83,9 @@ As of 2026-11-21. Remove an item when it is done or decided, and record decision
 - [ ] On a phone, for the Exercises screens: drag to reorder, keyboard and focus, and that edits reach the database
 - [ ] On a phone, for task 22: `+ NEW` → a starter → it opens in the program editor, Back closes the sheet, the new program syncs. In Spanish, the compact cycle strip cuts `TREN SUPERIOR` to `TREN SUPE` (also on program cards); shorter routine names or a two-line cell would fix it
 - [ ] Starter exercises without a fitting icon use the generic one (deadlifts, leg curls, calf raises, flies, extensions); draw icons for them (decision 92)
-- [ ] With the system font at 130%, long button labels are cut off (`EMPEZAR PULL` shows as `EMPEZAR`). No shorter Spanish verb exists, so this needs a layout fix
+- [x] With the system font at 130%, long button labels are cut off (`EMPEZAR PULL` shows as `EMPEZAR`). Fixed by decision 127: button labels shrink to fit
+- [ ] Still cut at a 150% system font on a 360dp phone (decision 127 left them): the bottom bar's `PROGRAMAS` and `EJERCICIOS` at the 8sp floor, the body weight chart legend (`objetivo`), and a done set row with the `▲ RÉCORD` tag breaks `reps` across lines. Also the Stats history weekday (`muted` on `surface2`, 4.21:1 at 11sp in Day) is under 4.5:1; fixing it means a new colour, not a token tweak
+- [ ] On a phone at 130% and 200% system font, in landscape: the rest timer and the active exercise (scrolling with SKIP REST pinned), Home, the library, Stats and Weight. The JVM screenshots cover 130% and 150% portrait only
 - [ ] On a phone, for tasks 7–11: drag to reorder in the cycle and routine editors, the exercise picker → exercise editor round trip, editing a past set, the theme switch, the kg keyboard on a weigh-in, Back closing sheets, TalkBack on the new screens
 - [ ] When Night or Day is forced against the phone's dark mode, the window background shows the phone's mode for a moment at launch (decision 46)
 

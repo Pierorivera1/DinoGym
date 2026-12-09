@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.pierorivera1.dinogym.ui.theme.DinoTheme
@@ -79,5 +80,15 @@ fun SegmentedControl(
 
 @Composable
 private fun SegmentLabel(text: String, style: TextStyle) {
-    Text(text, style = style, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.padding(horizontal = 2.dp))
+    Text(
+        text,
+        style = style,
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+        // SIN REGISTRO or ARCHIVADOS · 12 at a large system font (decision 127).
+        autoSize = shrinkToFit(style, min = 10.sp),
+        modifier = Modifier.padding(horizontal = 2.dp),
+    )
 }

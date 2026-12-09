@@ -13,12 +13,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.pierorivera1.dinogym.R
+import io.github.pierorivera1.dinogym.ui.theme.DinoColors
 import io.github.pierorivera1.dinogym.ui.theme.DinoTheme
 import io.github.pierorivera1.dinogym.ui.theme.SteppedShape
 import io.github.pierorivera1.dinogym.ui.theme.hardShadow
@@ -107,7 +109,14 @@ fun ActiveSetCard(
         }
         content()
         if (footer != null) {
-            Text(footer, style = DinoTheme.type.body.copy(fontSize = 13.sp, lineHeight = 18.sp), color = colors.muted)
+            Text(footer, style = DinoTheme.type.body.copy(fontSize = 13.sp, lineHeight = 18.sp), color = mutedOnSelected(colors))
         }
     }
 }
+
+/**
+ * Secondary text on a selected (`selBg`) surface. Night's `selBg` is `surface`, so `muted` reads
+ * fine; Day's is the `select` yellow, where `muted` is only 3.77:1, so it uses `outline`, as the
+ * active program card does (decision 127).
+ */
+internal fun mutedOnSelected(colors: DinoColors): Color = if (colors.isNight) colors.muted else colors.outline

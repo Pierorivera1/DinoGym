@@ -26,7 +26,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.pierorivera1.dinogym.R
 import io.github.pierorivera1.dinogym.ui.theme.DinoTheme
 import io.github.pierorivera1.dinogym.ui.theme.SteppedShape
@@ -124,7 +126,17 @@ private fun ButtonContent(text: String, @DrawableRes icon: Int?, textColor: Colo
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) PixelIcon(icon, iconColor)
-        Text(text, style = DinoTheme.type.button, color = textColor, maxLines = 1)
+        // Shrinks before it cuts: `EMPEZAR PULL` at a 130% system font (decision 127).
+        val style = DinoTheme.type.button
+        Text(
+            text,
+            style = style,
+            color = textColor,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            autoSize = shrinkToFit(style, min = 12.sp),
+        )
     }
 }
 

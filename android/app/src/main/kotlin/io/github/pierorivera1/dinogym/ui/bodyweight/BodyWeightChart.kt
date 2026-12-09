@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
@@ -49,15 +50,23 @@ internal fun WeightChartCanvas(chart: WeightChart, summary: String, locale: Loca
     val monthStyle = DinoTheme.type.label.copy(fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 0.04.em, color = colors.muted)
     val goalStyle = DinoTheme.type.button.copy(fontSize = 13.sp, lineHeight = 16.sp, color = if (colors.isNight) colors.select else colors.outline)
     val monthFormat = remember(locale) { DateTimeFormatter.ofPattern("MMM", locale) }
+    // Month labels sit 6dp under the axis at 170dp; a large system font makes them taller than
+    // the 20dp left under it, so the chart grows instead of cutting them (decision 127).
+    val monthHeight = with(LocalDensity.current) { measurer.measure("SEP", monthStyle).size.height.toDp() }
+    val chartHeight = maxOf(196.dp, 176.dp + monthHeight)
 
     Canvas(
         modifier
             .fillMaxWidth()
-            .height(196.dp)
+            .height(chartHeight)
             .semantics { contentDescription = summary },
     ) {
         val art = 2.dp.toPx().roundToInt().toFloat()
-        val plotLeft = 32.dp.toPx()
+        // The kg labels end at 24dp and the plot starts 8dp after them, as in the mock; a wider
+        // label ("100" at a large font) moves both right instead of being cut at the left edge.
+        val yLabels = chart.yTicks.map { kg -> kg to measurer.measure(kg.toString(), labelStyle) }
+        val labelRight = max(24.dp.toPx(), yLabels.maxOfOrNull { it.second.size.width.toFloat() } ?: 0f)
+        val plotLeft = labelRight + 8.dp.toPx()
         val plotRight = size.width - 6.dp.toPx()
         val plotTop = 12.dp.toPx()
         val axisY = (170.dp.toPx()).roundToInt().toFloat()
@@ -72,11 +81,10 @@ internal fun WeightChartCanvas(chart: WeightChart, summary: String, locale: Loca
             (plotTop + (chart.maxKg - kg).toFloat() / kgSpan * (plotBottom - plotTop)).roundToInt().toFloat()
 
         // Grid: a dotted 2dp line at each whole-kg label, `muted` at 40%, with the label on the left.
-        chart.yTicks.forEach { kg ->
+        yLabels.forEach { (kg, text) ->
             val gy = y(kg.toDouble())
             dottedLine(colors.muted.copy(alpha = 0.4f), plotLeft - 4.dp.toPx(), size.width, gy, art, dash = art, gap = 2 * art)
-            val text = measurer.measure(kg.toString(), labelStyle)
-            drawText(text, topLeft = Offset(24.dp.toPx() - text.size.width, gy - text.size.height / 2f))
+            drawText(text, topLeft = Offset(labelRight - text.size.width, gy - text.size.height / 2f))
         }
 
         val avg = chart.average.map { Offset(x(it.date), y(it.kg)) }

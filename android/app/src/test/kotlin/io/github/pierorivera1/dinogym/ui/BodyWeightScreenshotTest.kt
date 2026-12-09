@@ -24,6 +24,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
@@ -49,6 +50,14 @@ class BodyWeightScreenshotTest {
     @Test
     @Config(qualifiers = SPANISH)
     fun weightDaySpanish() = capture("bodyweight_es_day", ThemeMode.DAY) { Stats(WeightSamples.state()) }
+
+    /** A small phone at a 150% system font: the kg labels push the plot right, the months fit (decision 127). */
+    @Test
+    @Config(qualifiers = SMALL_SPANISH)
+    fun weightDaySpanishSmallLargeFont() {
+        RuntimeEnvironment.setFontScale(1.5f)
+        capture("bodyweight_es_day_small_font150", ThemeMode.DAY) { Stats(WeightSamples.state()) }
+    }
 
     @Test
     fun logSheetNightEnglish() = capture("bodyweight_log_en_night", ThemeMode.NIGHT) {
@@ -102,6 +111,7 @@ class BodyWeightScreenshotTest {
 
     private companion object {
         const val SPANISH = "es-w390dp-h844dp-420dpi"
+        const val SMALL_SPANISH = "es-w360dp-h640dp-420dpi"
     }
 }
 

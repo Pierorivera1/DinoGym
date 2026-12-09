@@ -56,6 +56,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -83,6 +84,16 @@ class ExercisesScreenshotTest {
     @Config(qualifiers = SPANISH)
     fun libraryDaySpanish() = capture("exercises_library_es_day", ThemeMode.DAY) {
         Library(Samples.library(spanish = true, LibraryFilter.ACTIVE))
+    }
+
+    /** A small phone at a 150% system font: two columns of taller tiles, nothing cut (decision 127). */
+    @Test
+    @Config(qualifiers = SMALL_SPANISH)
+    fun libraryDaySpanishSmallLargeFont() {
+        RuntimeEnvironment.setFontScale(1.5f)
+        capture("exercises_library_es_day_small_font150", ThemeMode.DAY) {
+            Library(Samples.library(spanish = true, LibraryFilter.ACTIVE))
+        }
     }
 
     @Test
@@ -168,6 +179,7 @@ class ExercisesScreenshotTest {
 
     private companion object {
         const val SPANISH = "es-w390dp-h844dp-420dpi"
+        const val SMALL_SPANISH = "es-w360dp-h640dp-420dpi"
         const val GALLERY = "en-w390dp-h1300dp-420dpi"
         const val GALLERY_SPANISH = "es-w390dp-h1300dp-420dpi"
     }
