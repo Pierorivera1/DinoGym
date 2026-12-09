@@ -4,11 +4,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -41,6 +44,7 @@ import io.github.pierorivera1.dinogym.ui.components.SegmentedControl
 import io.github.pierorivera1.dinogym.ui.components.TextBox
 import io.github.pierorivera1.dinogym.ui.components.UndoBar
 import io.github.pierorivera1.dinogym.ui.components.dottedBottomLine
+import io.github.pierorivera1.dinogym.ui.components.shrinkToFit
 import io.github.pierorivera1.dinogym.ui.home.shortDate
 import io.github.pierorivera1.dinogym.ui.theme.DinoTheme
 import io.github.pierorivera1.dinogym.ui.theme.SteppedShape
@@ -187,8 +191,10 @@ private fun Panels(state: BodyWeightUiState, locale: Locale, onOpenGoal: () -> U
         goal.direction == GoalDirection.REACHED -> stringResource(R.string.bw_goal_reached)
         else -> stringResource(R.string.bw_goal_to_go, BodyWeightStateMapper.kgText(goal.remainingKg, locale))
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        val panel = Modifier.weight(1f).height(92.dp)
+    // 92dp at the default font; with a large one the three panels grow together to the tallest
+    // panel's text instead of cutting it (decision 127).
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val panel = Modifier.weight(1f).fillMaxHeight().heightIn(min = 92.dp)
         Box(panel.clip(SteppedShape).background(colors.surface).raised(colors, pressed = false).steppedBorder(colors.outline)) {
             PanelText(
                 stringResource(R.string.bw_current),
@@ -229,8 +235,26 @@ private fun PanelText(label: String, value: String, sub: String, valueColor: Col
         Modifier.fillMaxSize().padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(label, style = DinoTheme.type.label.copy(fontSize = 12.sp, lineHeight = 14.sp), color = colors.muted, maxLines = 1)
-        Text(value, style = DinoTheme.type.title.copy(fontSize = 24.sp, lineHeight = 26.sp), color = valueColor, maxLines = 1)
+        val labelStyle = DinoTheme.type.label.copy(fontSize = 12.sp, lineHeight = 14.sp)
+        val valueStyle = DinoTheme.type.title.copy(fontSize = 24.sp, lineHeight = 26.sp)
+        Text(
+            label,
+            style = labelStyle,
+            color = colors.muted,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            autoSize = shrinkToFit(labelStyle, min = 9.sp),
+        )
+        Text(
+            value,
+            style = valueStyle,
+            color = valueColor,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            autoSize = shrinkToFit(valueStyle, min = 14.sp),
+        )
         Text(
             sub,
             style = DinoTheme.type.body.copy(fontSize = 12.sp, lineHeight = 16.sp),
@@ -322,7 +346,7 @@ private fun WeighInListRow(row: WeighInRow, locale: Locale, isFirst: Boolean, is
     Row(
         Modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .heightIn(min = 56.dp)
             .background(colors.surface)
             .listFrame(colors.outline, isFirst, isLast)
             .then(if (isLast) Modifier else Modifier.dottedBottomLine(colors.surface2))

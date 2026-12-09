@@ -108,6 +108,7 @@ Pixelify Sans covers á é í ó ú ü ñ ¿ ¡ in both cases (checked on the st
 - **Hard shadow:** 4dp right and 4dp down, `shadow` colour, no blur. Only on floating things: the active set card, the text box, dialogs.
 - **Spacing:** 4dp scale. Screen side padding 16dp. Gaps between sections 14–16dp.
 - **Touch targets:** at least 48×48dp. Steppers are 64dp, main buttons 56–64dp tall.
+- **Large system fonts (decision 127):** the sizes here are the default-size layout, which is what the mocks show. With a larger system font, a long name or a Spanish string, fixed heights act as minimums (rows, tiles and panels grow), one-line labels (buttons, segments, clocks, panel values) shrink with text auto-size before they ellipsize, and screens with a pinned action (rest timer, active exercise) scroll what is above it. The rest countdown follows the font only up to 130%.
 
 ## Components
 
@@ -120,8 +121,8 @@ Pixelify Sans covers á é í ó ú ü ñ ¿ ¡ in both cases (checked on the st
 | **Stat bar** | `label`, a row of 2dp-outlined blocks (filled `primary`, current `select`, empty transparent), then `current/total` in Pixelify |
 | **Stepper** | `label` on the left; − and + 64dp `surface` buttons around the number in `numberXl` |
 | **Set row (done)** | `surface`, `success` border, check icon, set label, reps; a `select` tag `▲ NEW BEST` / `▲ RÉCORD` when set 1 beats the previous best |
-| **Active set card** | `selBg` / `selBorder` / `selText`, hard shadow, cursor before `SET 2 OF 2`, stepper, "Pre-filled from last session" |
-| **Window sheet** | Title bar (`surface2` in Night, `teal` in Day) with a square close box; body on `surface`; `scrim` behind |
+| **Active set card** | `selBg` / `selBorder` / `selText`, hard shadow, cursor before `SET 2 OF 2`, stepper, "Pre-filled from last session". The stepper label and that footer are `muted` in Night and `outline` in Day, where `muted` on `select` is only 3.77:1 (decision 127) |
+| **Window sheet** | Title bar (`surface2` in Night, `teal` in Day) with a square 44dp close box inside a 48dp touch target; body on `surface`; `scrim` behind |
 | **Scroll picker** | Two wheels (MIN, SEC). The selected row sits in a stepped `select`-bordered band with the cursor at its left. Neighbours shrink (40 → 26 → 18sp) and fade (`outline` → `muted` → `faint`). Seconds move in 5-second steps; range 0:00–9:00 |
 | **Cycle strip** | One stepped box per step in the program cycle. Current: `sel*` colours and the cursor. Rest days show `ZZZ` in `muted` |
 | **Cursor** | Dinocito's 8×8 face (`CUR_O`, `CUR_Y` in the mocks), drawn at 2×–4×. Marks the current item; replaces the icon on a selected tab. On the web dashboard it keeps Day's colours in both themes (yellow face, `#33213F` outline); in Night it sits on a stepped `#FBF3E8` tile instead of taking a white outline (decision 114) |

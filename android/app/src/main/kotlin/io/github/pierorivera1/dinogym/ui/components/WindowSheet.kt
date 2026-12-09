@@ -84,21 +84,35 @@ fun WindowSheet(
                         val line = ArtPixel.toPx()
                         drawRect(colors.outline, Offset(0f, size.height - line), Size(size.width, line))
                     }
-                    .padding(start = 16.dp, end = 8.dp),
+                    // 6dp, not 8dp: the close button's 48dp touch area reaches 2dp past its 44dp box.
+                    .padding(start = 16.dp, end = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(title, style = DinoTheme.type.title.copy(fontSize = 20.sp, lineHeight = 24.sp), color = colors.outline)
+                Text(
+                    title,
+                    style = DinoTheme.type.title.copy(fontSize = 20.sp, lineHeight = 24.sp),
+                    color = colors.outline,
+                    // Never pushes the close button off the sheet with a long title or a large font.
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                // A 44dp box, as drawn in the mocks, inside a 48dp touch target (decision 127).
                 Box(
                     Modifier
-                        .size(44.dp)
-                        .background(colors.surface)
-                        .border(ArtPixel, colors.outline)
+                        .size(48.dp)
                         .clickable(role = Role.Button, onClick = onClose)
                         .semantics { contentDescription = closeDescription },
                     contentAlignment = Alignment.Center,
                 ) {
-                    PixelIcon(R.drawable.ic_px_close, colors.outline, size = 24.dp)
+                    Box(
+                        Modifier
+                            .size(44.dp)
+                            .background(colors.surface)
+                            .border(ArtPixel, colors.outline),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        PixelIcon(R.drawable.ic_px_close, colors.outline, size = 24.dp)
+                    }
                 }
             }
             Column(

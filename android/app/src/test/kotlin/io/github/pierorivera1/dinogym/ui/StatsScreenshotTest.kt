@@ -31,6 +31,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
@@ -57,6 +58,14 @@ class StatsScreenshotTest {
     @Test
     @Config(qualifiers = SPANISH)
     fun historyDaySpanish() = capture("stats_history_es_day", ThemeMode.DAY) { History(StatsSamples.history()) }
+
+    /** A small phone at a 150% system font: history rows grow instead of cutting (decision 127). */
+    @Test
+    @Config(qualifiers = SMALL_SPANISH)
+    fun historyDaySpanishSmallLargeFont() {
+        RuntimeEnvironment.setFontScale(1.5f)
+        capture("stats_history_es_day_small_font150", ThemeMode.DAY) { History(StatsSamples.history()) }
+    }
 
     @Test
     fun historyEmptyNightEnglish() = capture("stats_history_empty_en_night", ThemeMode.NIGHT) {
@@ -137,6 +146,7 @@ class StatsScreenshotTest {
 
     private companion object {
         const val SPANISH = "es-w390dp-h844dp-420dpi"
+        const val SMALL_SPANISH = "es-w360dp-h640dp-420dpi"
     }
 }
 

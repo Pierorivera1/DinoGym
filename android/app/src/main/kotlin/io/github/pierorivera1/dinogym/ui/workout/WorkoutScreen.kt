@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,6 +42,8 @@ import io.github.pierorivera1.dinogym.ui.components.SetRow
 import io.github.pierorivera1.dinogym.ui.components.StatBar
 import io.github.pierorivera1.dinogym.ui.components.Stepper
 import io.github.pierorivera1.dinogym.ui.components.dottedBorder
+import io.github.pierorivera1.dinogym.ui.components.mutedOnSelected
+import io.github.pierorivera1.dinogym.ui.components.shrinkToFit
 import io.github.pierorivera1.dinogym.ui.theme.DinoTheme
 
 /**
@@ -123,20 +126,30 @@ internal fun WorkoutTopBar(routineName: String, elapsedSeconds: Long, onEnd: () 
     val colors = DinoTheme.colors
     Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
         DangerIconButton(stringResource(R.string.cd_end_workout), onEnd)
+        val titleStyle = DinoTheme.type.title.copy(fontSize = 24.sp, lineHeight = 28.sp)
         Text(
             routineName.uppercase(),
-            style = DinoTheme.type.title.copy(fontSize = 24.sp, lineHeight = 28.sp),
+            style = titleStyle,
             color = colors.outline,
             textAlign = TextAlign.Center,
             maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            autoSize = shrinkToFit(titleStyle, min = 16.sp),
             modifier = Modifier.weight(1f).semantics { heading() },
         )
+        // 64dp fits `12:34`; past an hour (`1:05:23`) or with a large font the cell grows up to
+        // 96dp and then shrinks the text, instead of wrapping the clock onto a second line.
+        val clockStyle = DinoTheme.type.button
         Text(
             WorkoutFormat.clock(elapsedSeconds),
-            style = DinoTheme.type.button,
+            style = clockStyle,
             color = colors.muted,
             textAlign = TextAlign.End,
-            modifier = Modifier.width(64.dp),
+            maxLines = 1,
+            softWrap = false,
+            autoSize = shrinkToFit(clockStyle, min = 11.sp),
+            modifier = Modifier.widthIn(min = 64.dp, max = 96.dp),
         )
     }
 }
@@ -209,6 +222,7 @@ private fun ActiveSet(exercise: ActiveExerciseUi, actions: WorkoutActions) {
             decreaseDescription = stringResource(R.string.cd_one_less_rep),
             increaseDescription = stringResource(R.string.cd_one_more_rep),
             modifier = Modifier.fillMaxWidth(),
+            labelColor = mutedOnSelected(colors),
         )
         if (exercise.weightKg != null) {
             Stepper(
@@ -220,6 +234,7 @@ private fun ActiveSet(exercise: ActiveExerciseUi, actions: WorkoutActions) {
                 decreaseDescription = stringResource(R.string.cd_less_kg),
                 increaseDescription = stringResource(R.string.cd_more_kg),
                 modifier = Modifier.fillMaxWidth(),
+                labelColor = mutedOnSelected(colors),
             )
         }
     }

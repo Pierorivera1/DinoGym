@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -26,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.pierorivera1.dinogym.R
@@ -34,6 +36,7 @@ import io.github.pierorivera1.dinogym.ui.components.PrimaryButton
 import io.github.pierorivera1.dinogym.ui.components.SecondaryButton
 import io.github.pierorivera1.dinogym.ui.components.TextBox
 import io.github.pierorivera1.dinogym.ui.components.dottedBottomLine
+import io.github.pierorivera1.dinogym.ui.components.shrinkToFit
 import io.github.pierorivera1.dinogym.ui.home.shortDate
 import io.github.pierorivera1.dinogym.ui.theme.ArtPixel
 import io.github.pierorivera1.dinogym.ui.theme.DinoTheme
@@ -138,8 +141,27 @@ private fun StatPanel(label: String, value: String, modifier: Modifier) {
             .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 14.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(label, style = DinoTheme.type.label.copy(fontSize = 12.sp, lineHeight = 15.sp), color = colors.muted, maxLines = 1)
-        Text(value, style = DinoTheme.type.title.copy(fontSize = 28.sp, lineHeight = 28.sp), color = colors.outline, maxLines = 1)
+        // One line each, shrinking rather than cutting: `1:05:23` or a large font in a third of the width (decision 127).
+        val labelStyle = DinoTheme.type.label.copy(fontSize = 12.sp, lineHeight = 15.sp)
+        val valueStyle = DinoTheme.type.title.copy(fontSize = 28.sp, lineHeight = 28.sp)
+        Text(
+            label,
+            style = labelStyle,
+            color = colors.muted,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            autoSize = shrinkToFit(labelStyle, min = 9.sp),
+        )
+        Text(
+            value,
+            style = valueStyle,
+            color = colors.outline,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            autoSize = shrinkToFit(valueStyle, min = 14.sp),
+        )
     }
 }
 
@@ -166,7 +188,7 @@ private fun SetOneList(rows: List<SummaryRow>) {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .height(40.dp)
+                        .heightIn(min = 40.dp)
                         .background(if (improved) colors.bestRow else Color.Transparent)
                         .then(if (index < rows.lastIndex) Modifier.dottedBottomLine(colors.surface2) else Modifier)
                         .padding(horizontal = 12.dp),
@@ -178,6 +200,7 @@ private fun SetOneList(rows: List<SummaryRow>) {
                         style = DinoTheme.type.body.copy(fontSize = 15.sp, lineHeight = 20.sp),
                         color = colors.outline,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
                     Text(

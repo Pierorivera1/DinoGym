@@ -129,6 +129,44 @@ class WorkoutFlowScreenshotTest {
         SummaryScreen(SampleData.summary(spanish = true), onEdit = {}, onFinish = {})
     }
 
+    // A small phone (360×640dp) in Spanish with the system font at 150%, past the 130% the owner
+    // reported, and a workout over an hour: nothing may be cut, wrapped or pushed off screen
+    // (decision 127). The default-size tests above must not change.
+
+    @Test
+    @Config(qualifiers = SMALL_SPANISH)
+    fun homeSmallLargeFont() {
+        RuntimeEnvironment.setFontScale(LARGE_FONT)
+        capture("flow_home_es_day_small_font150", ThemeMode.DAY) { Home(SampleData.home(spanish = true)) }
+    }
+
+    @Test
+    @Config(qualifiers = SMALL_SPANISH)
+    fun workoutSmallLargeFont() {
+        RuntimeEnvironment.setFontScale(LARGE_FONT)
+        capture("flow_workout_es_day_small_font150", ThemeMode.DAY) {
+            WorkoutScreen(SampleData.workout(spanish = true).copy(elapsedSeconds = OVER_AN_HOUR), WorkoutActions.None)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = SMALL_SPANISH)
+    fun restSmallLargeFont() {
+        RuntimeEnvironment.setFontScale(LARGE_FONT)
+        capture("flow_rest_es_day_small_font150", ThemeMode.DAY) {
+            RestScreen(SampleData.rest(spanish = true).copy(elapsedSeconds = OVER_AN_HOUR), RestActions.None)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = SMALL_SPANISH)
+    fun summarySmallLargeFont() {
+        RuntimeEnvironment.setFontScale(LARGE_FONT)
+        capture("flow_summary_es_day_small_font150", ThemeMode.DAY) {
+            SummaryScreen(SampleData.summary(spanish = true).copy(durationSeconds = OVER_AN_HOUR), onEdit = {}, onFinish = {})
+        }
+    }
+
     @Composable
     private fun Home(state: HomeUiState) {
         AppShell(tab = BottomTab.HOME, onTabClick = {}, onStartClick = {}) {
@@ -145,6 +183,9 @@ class WorkoutFlowScreenshotTest {
 
     private companion object {
         const val SPANISH = "es-w390dp-h844dp-420dpi"
+        const val SMALL_SPANISH = "es-w360dp-h640dp-420dpi"
+        const val LARGE_FONT = 1.5f
+        const val OVER_AN_HOUR = 3600L + 5 * 60 + 23
     }
 }
 

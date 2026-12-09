@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -108,7 +109,7 @@ private fun Header(date: String, onOpenSettings: () -> Unit) {
     val colors = DinoTheme.colors
     val settings = stringResource(R.string.cd_settings)
     Row(
-        Modifier.fillMaxWidth().height(56.dp),
+        Modifier.fillMaxWidth().heightIn(min = 56.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -142,9 +143,14 @@ private fun UpNext(
 ) {
     val colors = DinoTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // The program label keeps a 12dp gap and wraps within what is left, so a large font never
+        // runs the two labels together (decision 127). At the default size it sits where it did.
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             SmallLabel(stringResource(R.string.label_up_next))
-            SmallLabel(stringResource(R.string.home_program_step, program.name.uppercase(), program.stepNumber, program.stepCount))
+            SmallLabel(
+                stringResource(R.string.home_program_step, program.name.uppercase(), program.stepNumber, program.stepCount),
+                modifier = Modifier.weight(1f, fill = false).padding(start = 12.dp),
+            )
         }
         Column(
             Modifier
@@ -209,7 +215,8 @@ private fun WorkoutCard(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .height(30.dp)
+                    // A floor, not a fixed height: a large system font makes the row taller (decision 127).
+                    .heightIn(min = 30.dp)
                     .dottedTopLine(colors.surface2),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -219,6 +226,7 @@ private fun WorkoutCard(
                     style = DinoTheme.type.body.copy(fontSize = 15.sp, lineHeight = 20.sp),
                     color = colors.outline,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
@@ -308,8 +316,8 @@ private fun LastWorkoutRow(last: LastWorkout?, locale: Locale, onOpenHistory: ()
 }
 
 @Composable
-private fun SmallLabel(text: String) {
-    Text(text, style = DinoTheme.type.label.copy(fontSize = 13.sp, lineHeight = 16.sp), color = DinoTheme.colors.muted)
+private fun SmallLabel(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = DinoTheme.type.label.copy(fontSize = 13.sp, lineHeight = 16.sp), color = DinoTheme.colors.muted, modifier = modifier)
 }
 
 @Composable

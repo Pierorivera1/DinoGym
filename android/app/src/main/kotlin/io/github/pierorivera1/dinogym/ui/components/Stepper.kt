@@ -8,6 +8,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -20,6 +21,8 @@ import io.github.pierorivera1.dinogym.ui.theme.DinoTheme
  * left (`REPS`, `KG`). The caller owns [value] and changes it in [onDecrease] / [onIncrease].
  * [decreaseDescription] and [increaseDescription] are what a screen reader says for the buttons.
  * [valueText] is what is shown for [value]; the weight stepper passes kilograms such as `22.5`.
+ * [labelColor] is `muted` by default; inside the Day active set card (`select` fill) pass a
+ * darker colour, since `muted` there is 3.77:1 (decision 127).
  */
 @Composable
 fun Stepper(
@@ -31,6 +34,7 @@ fun Stepper(
     increaseDescription: String,
     modifier: Modifier = Modifier,
     valueText: String = value.toString(),
+    labelColor: Color = DinoTheme.colors.muted,
 ) {
     val colors = DinoTheme.colors
     Row(
@@ -38,7 +42,7 @@ fun Stepper(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = DinoTheme.type.label, color = colors.muted)
+        Text(label, style = DinoTheme.type.label, color = labelColor)
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             RaisedBox(
                 onClick = onDecrease,

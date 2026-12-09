@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -83,7 +84,9 @@ fun ExerciseLibraryScreen(
             return@Column
         }
         LazyVerticalGrid(
-            columns = GridCells.Fixed(3),
+            // Three columns on a phone at the default font (358dp across on the mock's 390dp), more on a
+            // tablet or in landscape, and two when a large system font makes 100dp too narrow for names.
+            columns = GridCells.Adaptive(minSize = 100.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(bottom = 16.dp),
@@ -99,15 +102,19 @@ fun ExerciseLibraryScreen(
 /**
  * One exercise in the grid: a 128dp `surface` box with a `surface2` border, the 56dp icon
  * tile (icon at 3x) and the name under it, up to three lines. The whole tile is the button;
- * its name is what a screen reader says.
+ * its name is what a screen reader says. Every tile in the grid has the same height, so rows
+ * line up: 128dp at the default font, growing by the extra height of three name lines when
+ * the system font is larger (decision 127).
  */
 @Composable
 private fun ExerciseGridTile(tile: LibraryTile, onClick: () -> Unit) {
     val colors = DinoTheme.colors
+    val nameStyle = DinoTheme.type.body.copy(fontSize = 13.sp, lineHeight = 16.sp)
+    val tileHeight = with(LocalDensity.current) { 128.dp + (nameStyle.lineHeight.toDp() - 16.dp) * 3 }
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(128.dp)
+            .height(tileHeight.coerceAtLeast(128.dp))
             .clip(SteppedShape)
             .background(colors.surface)
             .steppedBorder(colors.surface2)
@@ -119,7 +126,7 @@ private fun ExerciseGridTile(tile: LibraryTile, onClick: () -> Unit) {
         ExerciseTile(tile.icon, size = 56.dp, iconSize = 48.dp)
         Text(
             text = tile.name,
-            style = DinoTheme.type.body.copy(fontSize = 13.sp, lineHeight = 16.sp),
+            style = nameStyle,
             color = colors.outline,
             textAlign = TextAlign.Center,
             maxLines = 3,
