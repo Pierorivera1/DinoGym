@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.pierorivera1.dinogym.R
+import io.github.pierorivera1.dinogym.domain.rules.SetWeightRules
 import io.github.pierorivera1.dinogym.domain.rules.WeightField
 import io.github.pierorivera1.dinogym.ui.components.PickerWheel
 import io.github.pierorivera1.dinogym.ui.components.PrimaryButton
@@ -43,9 +44,6 @@ import io.github.pierorivera1.dinogym.ui.components.WindowSheet
 import io.github.pierorivera1.dinogym.ui.theme.DinoTheme
 import io.github.pierorivera1.dinogym.ui.theme.SteppedShape
 import io.github.pierorivera1.dinogym.ui.theme.steppedBorder
-
-/** Weight changes in plate steps: 2.5 kg. */
-internal const val WEIGHT_STEP_KG = 2.5
 
 /**
  * The ✕ sheet, shared by the active exercise and the rest screen: SAVE AND FINISH (only when
@@ -141,8 +139,8 @@ fun EditSetSheet(sheet: WorkoutSheet.EditSet, onSave: (Int, Double?) -> Unit, on
                 label = stringResource(R.string.label_kg),
                 value = weight.toInt(),
                 valueText = WorkoutFormat.kg(weight, locale),
-                onDecrease = { weight = (weight - WEIGHT_STEP_KG).coerceAtLeast(0.0) },
-                onIncrease = { weight += WEIGHT_STEP_KG },
+                onDecrease = { weight = SetWeightRules.nudge(weight, -1, sheet.stepKg) },
+                onIncrease = { weight = SetWeightRules.nudge(weight, 1, sheet.stepKg) },
                 decreaseDescription = stringResource(R.string.cd_less_kg),
                 increaseDescription = stringResource(R.string.cd_more_kg),
                 modifier = Modifier.fillMaxWidth(),

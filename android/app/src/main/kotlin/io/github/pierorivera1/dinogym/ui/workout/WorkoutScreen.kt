@@ -65,6 +65,10 @@ data class WorkoutActions(
     val onDeleteSet: (String) -> Unit,
     val onSaveAndFinish: () -> Unit,
     val onDiscard: () -> Unit,
+    /** Tapping the weight in the set card opens the weight sheet (decision 130). */
+    val onOpenWeight: () -> Unit = {},
+    /** DONE in the weight sheet: the weight and the exercise's step. */
+    val onSaveWeight: (Double, Double) -> Unit = { _, _ -> },
     // Decision 131: the exercise list, the end of the workout and UNDO after LOG SET.
     val onOpenExerciseList: () -> Unit = {},
     val onGoTo: (Int) -> Unit = {},
@@ -214,7 +218,7 @@ private fun DoneSet(set: DoneSetUi, onOpenSet: (String) -> Unit) {
 private fun ActiveSet(exercise: ActiveExerciseUi, actions: WorkoutActions) {
     val colors = DinoTheme.colors
     val locale = LocalConfiguration.current.locales[0]
-    val footer = when {
+    val source = when {
         exercise.note.isNotBlank() -> stringResource(R.string.workout_note_preview, exercise.note)
         else -> when (exercise.preFillSource) {
             PreFill.Source.LAST_SESSION -> stringResource(R.string.workout_prefilled)
@@ -222,6 +226,11 @@ private fun ActiveSet(exercise: ActiveExerciseUi, actions: WorkoutActions) {
             PreFill.Source.TARGET -> stringResource(R.string.workout_prefilled_target)
         }
     }
+    // "… · tap the weight to type it, hold − or + to repeat" until a weight is typed once (decision 130).
+    val footer = if (exercise.showsWeightHint) "$source · ${stringResource(R.string.weight_hint)}" else source
+    // With a KG row both rows share the mock's geometry, so the − and + buttons line up.
+    val valueWidth = if (exercise.weightKg != null) 104.dp else null
+    val gap = if (exercise.weightKg != null) 12.dp else 16.dp
     ActiveSetCard(
         // A set past the target (ONE MORE SET) reads "SET 3", not "SET 3 OF 2".
         title = if (exercise.nextSetIndex > exercise.sets) {
@@ -247,18 +256,25 @@ private fun ActiveSet(exercise: ActiveExerciseUi, actions: WorkoutActions) {
             increaseDescription = stringResource(R.string.cd_one_more_rep),
             modifier = Modifier.fillMaxWidth(),
             labelColor = mutedOnSelected(colors),
+            valueWidth = valueWidth,
+            gap = gap,
         )
         if (exercise.weightKg != null) {
+            val kgText = WorkoutFormat.kg(exercise.weightKg, locale)
             Stepper(
                 label = stringResource(R.string.label_kg),
                 value = exercise.weightKg.toInt(),
-                valueText = WorkoutFormat.kg(exercise.weightKg, locale),
-                onDecrease = { actions.onChangeWeight(-WEIGHT_STEP_KG) },
-                onIncrease = { actions.onChangeWeight(WEIGHT_STEP_KG) },
+                valueText = kgText,
+                onDecrease = { actions.onChangeWeight(-exercise.weightStepKg) },
+                onIncrease = { actions.onChangeWeight(exercise.weightStepKg) },
                 decreaseDescription = stringResource(R.string.cd_less_kg),
                 increaseDescription = stringResource(R.string.cd_more_kg),
                 modifier = Modifier.fillMaxWidth(),
                 labelColor = mutedOnSelected(colors),
+                onValueClick = actions.onOpenWeight,
+                valueClickDescription = stringResource(R.string.cd_type_weight, kgText),
+                valueWidth = valueWidth,
+                gap = gap,
             )
         }
     }
@@ -350,6 +366,7 @@ private fun Sheet(state: WorkoutUiState, actions: WorkoutActions) {
             onDelete = { actions.onDeleteSet(sheet.setId) },
             onClose = actions.onCloseSheet,
         )
+        is WorkoutSheet.Weight -> WeightEntrySheet(sheet, actions.onSaveWeight, actions.onCloseSheet)
         WorkoutSheet.End -> EndWorkoutSheet(state.loggedSetCount, actions.onSaveAndFinish, actions.onDiscard, actions.onCloseSheet)
         WorkoutSheet.ExerciseList -> ExerciseListSheet(state.routineName, state.exercises, actions.onGoTo, actions.onCloseSheet)
     }

@@ -40,7 +40,8 @@ import io.github.pierorivera1.dinogym.ui.theme.steppedBorder
  * [border], the raised bands, and the pressed look (down 2dp, bottom band gone, no ripple).
  * Buttons, stepper buttons and bottom bar tabs are all built on it, so they press the same way.
  * [role] lets a bottom bar tab say it is a tab rather than a button. When not [enabled] it
- * has no bands and ignores taps (the disabled look of `Account.dc.html`).
+ * has no bands and ignores taps (the disabled look of `Account.dc.html`). Pass an
+ * [interactionSource] to watch the presses (a held stepper button repeats, decision 130).
  */
 @Composable
 internal fun RaisedBox(
@@ -50,9 +51,11 @@ internal fun RaisedBox(
     modifier: Modifier = Modifier,
     role: Role = Role.Button,
     enabled: Boolean = true,
+    interactionSource: MutableInteractionSource? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
+    val own = remember { MutableInteractionSource() }
+    val interaction = interactionSource ?: own
     val pressed by interaction.collectIsPressedAsState()
     Box(
         modifier = modifier

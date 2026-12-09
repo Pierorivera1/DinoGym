@@ -102,8 +102,7 @@ object BodyWeightRules {
      * not a number or is outside [MIN_KG]..[MAX_KG].
      */
     fun parseKg(text: String): Double? {
-        val number = text.trim().replace(',', '.').toDoubleOrNull() ?: return null
-        if (number.isNaN()) return null
+        val number = parseDecimal(text) ?: return null
         return roundTenth(number).takeIf { it in MIN_KG..MAX_KG }
     }
 

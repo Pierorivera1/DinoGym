@@ -27,8 +27,8 @@
     <string name="workout_next_finish">Finish workout</string>
     <string name="workout_edit_set">Correct</string>
     <string name="label_kg">KG</string>
-    <string name="cd_less_kg">2.5 kg less</string>
-    <string name="cd_more_kg">2.5 kg more</string>
+    <string name="cd_less_kg">Less weight, hold to repeat</string>
+    <string name="cd_more_kg">More weight, hold to repeat</string>
     <string name="cd_rest_time">Rest time %1$s, tap to change</string>
     <string name="action_done">DONE</string>
     <string name="action_delete">DELETE</string>

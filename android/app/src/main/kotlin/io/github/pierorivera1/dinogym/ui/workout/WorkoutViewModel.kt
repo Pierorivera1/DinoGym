@@ -8,8 +8,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.pierorivera1.dinogym.R
 import io.github.pierorivera1.dinogym.data.repository.ActiveWorkout
 import io.github.pierorivera1.dinogym.data.repository.RoutineRepository
+import io.github.pierorivera1.dinogym.data.repository.WeightStepRepository
 import io.github.pierorivera1.dinogym.data.repository.WorkoutRepository
 import io.github.pierorivera1.dinogym.domain.model.ExerciseKind
+import io.github.pierorivera1.dinogym.domain.rules.SetWeightRules
 import io.github.pierorivera1.dinogym.timer.RestTimer
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -17,7 +19,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -43,7 +44,12 @@ sealed interface WorkoutEvent {
 internal sealed interface WorkoutLoad {
     data object Loading : WorkoutLoad
     data object Missing : WorkoutLoad
-    data class Ready(val workout: ActiveWorkout) : WorkoutLoad
+    data class Ready(
+        val workout: ActiveWorkout,
+        /** Each exercise's weight step, and whether the weight hint shows (decision 130). */
+        val weightSteps: Map<String, Double> = emptyMap(),
+        val weightHint: Boolean = false,
+    ) : WorkoutLoad
 }
 
 /**
@@ -58,14 +64,18 @@ class WorkoutViewModel @Inject constructor(
     private val workoutRepository: WorkoutRepository,
     private val routineRepository: RoutineRepository,
     private val restTimer: RestTimer,
+    private val weightSteps: WeightStepRepository,
     private val setUndo: LoggedSetUndo,
     private val app: Application,
     clock: Clock,
     savedState: SavedStateHandle,
 ) : ViewModel() {
 
-    private val load: StateFlow<WorkoutLoad> = workoutRepository.observeActiveWorkout()
-        .map { if (it == null) WorkoutLoad.Missing else WorkoutLoad.Ready(it) }
+    private val load: StateFlow<WorkoutLoad> = combine(
+        workoutRepository.observeActiveWorkout(),
+        weightSteps.observeSteps(),
+        weightSteps.observeHintShown(),
+    ) { workout, steps, hint -> if (workout == null) WorkoutLoad.Missing else WorkoutLoad.Ready(workout, steps, hint) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, WorkoutLoad.Loading)
 
     private val typed = WorkoutDraftStore(savedState)
@@ -90,7 +100,11 @@ class WorkoutViewModel @Inject constructor(
 
     val state: StateFlow<WorkoutUiState> = combine(load, typed.draftFlow, typed.noteFlow, screenExtras, secondTicker(clock)) { load, draft, note, extras, now ->
         when (load) {
-            is WorkoutLoad.Ready -> WorkoutStateMapper.map(load.workout, now, draft, note, extras.first, extras.second, extras.third)
+            is WorkoutLoad.Ready -> WorkoutStateMapper.map(
+                load.workout, now, draft, note, extras.first,
+                weightSteps = load.weightSteps, weightHint = load.weightHint,
+                extraSet = extras.second, undo = extras.third,
+            )
             else -> WorkoutUiState(isLoading = true)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WorkoutUiState())
@@ -114,11 +128,39 @@ class WorkoutViewModel @Inject constructor(
 
     private val workout: ActiveWorkout? get() = (load.value as? WorkoutLoad.Ready)?.workout
 
+    /** The − / + step of [exerciseId]'s weight (decision 130). */
+    private fun stepOf(exerciseId: String): Double =
+        WeightStepRepository.stepFor((load.value as? WorkoutLoad.Ready)?.weightSteps.orEmpty(), exerciseId)
+
     /** − / + on the reps stepper. Reps never go below 0. */
     fun changeReps(delta: Int) = editDraft { it.copy(reps = (it.reps + delta).coerceAtLeast(0)) }
 
-    /** − / + on the weight stepper, in kilograms. Never below 0. */
-    fun changeWeight(deltaKg: Double) = editDraft { it.copy(weightKg = ((it.weightKg ?: 0.0) + deltaKg).coerceAtLeast(0.0)) }
+    /** − / + on the weight stepper, in kilograms. Stays within 0–500 kg (decision 130). */
+    fun changeWeight(deltaKg: Double) = editDraft { it.copy(weightKg = SetWeightRules.nudge(it.weightKg ?: 0.0, 1, deltaKg)) }
+
+    /** Tapping the weight in the set card: the weight sheet, starting at the card's value. */
+    fun openWeight() {
+        val w = workout ?: return
+        val ex = w.currentExercise ?: return
+        val values = WorkoutStateMapper.currentValues(w, ex, typed.draft)
+        val kg = values.weightKg ?: return
+        sheet.value = WorkoutSheet.Weight(values.setIndex, ex.exercise.name, kg, stepOf(ex.exercise.id))
+    }
+
+    /**
+     * DONE in the weight sheet: [weightKg] goes into the set being logged (it is not logged yet),
+     * and [stepKg] becomes the exercise's step when it changed.
+     */
+    fun saveWeight(weightKg: Double, stepKg: Double) {
+        val open = sheet.value as? WorkoutSheet.Weight ?: return
+        val exerciseId = workout?.currentExercise?.exercise?.id ?: return
+        sheet.value = WorkoutSheet.None
+        editDraft { it.copy(weightKg = SetWeightRules.round(weightKg).coerceIn(SetWeightRules.MIN_KG, SetWeightRules.MAX_KG)) }
+        viewModelScope.launch {
+            if (stepKg != open.stepKg) weightSteps.setStep(exerciseId, stepKg)
+            weightSteps.markWeightTyped()
+        }
+    }
 
     private fun editDraft(change: (SetDraft) -> SetDraft) {
         val w = workout ?: return
@@ -258,7 +300,11 @@ class WorkoutViewModel @Inject constructor(
         val w = workout ?: return
         val ex = w.currentExercise ?: return
         val set = ex.loggedSets.firstOrNull { it.id == setId } ?: return
-        sheet.value = WorkoutSheet.EditSet(set.id, set.setIndex, set.reps, set.weightKg, showsWeight = w.showsWeightField(ex))
+        sheet.value = WorkoutSheet.EditSet(
+            set.id, set.setIndex, set.reps, set.weightKg,
+            showsWeight = w.showsWeightField(ex),
+            stepKg = stepOf(ex.exercise.id),
+        )
     }
 
     fun saveSet(setId: String, reps: Int, weightKg: Double?) {

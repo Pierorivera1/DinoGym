@@ -5,7 +5,9 @@ import io.github.pierorivera1.dinogym.data.repository.WorkoutExercise
 import io.github.pierorivera1.dinogym.domain.model.ExerciseIcon
 import io.github.pierorivera1.dinogym.domain.model.ExerciseKind
 import io.github.pierorivera1.dinogym.domain.model.SetValues
+import io.github.pierorivera1.dinogym.data.repository.WeightStepRepository
 import io.github.pierorivera1.dinogym.domain.rules.PreFill
+import io.github.pierorivera1.dinogym.domain.rules.SetWeightRules
 
 /** Everything the active exercise screen shows. Built by [WorkoutStateMapper]. */
 data class WorkoutUiState(
@@ -64,6 +66,10 @@ data class ActiveExerciseUi(
     val preFillSource: PreFill.Source,
     /** A note typed for the set being logged. */
     val note: String,
+    /** How far − / + move the weight for this exercise (decision 130). */
+    val weightStepKg: Double = SetWeightRules.DEFAULT_STEP_KG,
+    /** The card's footer adds "tap the weight to type it, hold − or + to repeat" (decision 130). */
+    val showsWeightHint: Boolean = false,
 )
 
 /** A logged set of the current exercise. */
@@ -99,9 +105,17 @@ sealed interface WorkoutSheet {
         val reps: Int,
         val weightKg: Double?,
         val showsWeight: Boolean = weightKg != null,
+        /** The exercise's − / + step for the weight (decision 130). */
+        val stepKg: Double = SetWeightRules.DEFAULT_STEP_KG,
     ) : WorkoutSheet {
         val hasWeightStepper: Boolean get() = showsWeight || weightKg != null
     }
+
+    /**
+     * Type the weight of set [setIndex] (`WeightEntry.dc.html`, decision 130): starts at [weightKg]
+     * with the exercise's step [stepKg], which the sheet can change for [exerciseName] everywhere.
+     */
+    data class Weight(val setIndex: Int, val exerciseName: String, val weightKg: Double, val stepKg: Double) : WorkoutSheet
 
     /** The ✕: save and finish, discard, or keep going. */
     data object End : WorkoutSheet
@@ -122,6 +136,8 @@ object WorkoutStateMapper {
         draft: SetDraft?,
         note: String,
         sheet: WorkoutSheet,
+        weightSteps: Map<String, Double> = emptyMap(),
+        weightHint: Boolean = false,
         extraSet: ExtraSet? = null,
         undo: LoggedSet? = null,
     ): WorkoutUiState {
@@ -136,7 +152,12 @@ object WorkoutStateMapper {
             elapsedSeconds = ((nowMillis - workout.session.startedAt) / 1000).coerceAtLeast(0),
             position = position,
             exerciseCount = workout.exercises.size,
-            exercise = current?.let { exerciseUi(workout, it, draft, note) },
+            exercise = current?.let { exerciseUi(workout, it, draft, note) }?.let { ui ->
+                ui.copy(
+                    weightStepKg = WeightStepRepository.stepFor(weightSteps, current.exercise.id),
+                    showsWeightHint = weightHint && ui.weightKg != null,
+                )
+            },
             next = next?.let {
                 NextExerciseUi(
                     name = it.exercise.name,

@@ -57,6 +57,8 @@ fun WorkoutEntry(
             onDeleteSet = viewModel::deleteSet,
             onSaveAndFinish = viewModel::saveAndFinish,
             onDiscard = viewModel::discard,
+            onOpenWeight = viewModel::openWeight,
+            onSaveWeight = viewModel::saveWeight,
             onOpenExerciseList = viewModel::openExerciseList,
             onGoTo = viewModel::goTo,
             onOneMoreSet = viewModel::oneMoreSet,

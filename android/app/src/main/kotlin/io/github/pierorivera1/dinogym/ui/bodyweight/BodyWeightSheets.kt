@@ -14,6 +14,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,6 +23,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -33,6 +36,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.pierorivera1.dinogym.R
@@ -150,7 +154,12 @@ private fun KgRow(sheet: WeightSheet, actions: BodyWeightActions) {
                 border = colors.outline,
                 modifier = Modifier.size(64.dp).semantics { contentDescription = less },
             ) { PixelIcon(R.drawable.ic_px_minus, colors.outline) }
-            KgField(sheet.text, sheet.showError, actions.onKgTextChange, actions.onSave)
+            KgField(
+                text = sheet.text,
+                error = if (sheet.showError) stringResource(R.string.bw_kg_error) else null,
+                onChange = actions.onKgTextChange,
+                onDone = actions.onSave,
+            )
             val more = stringResource(R.string.bw_more_cd)
             RaisedBox(
                 onClick = { actions.onNudge(1) },
@@ -163,12 +172,22 @@ private fun KgRow(sheet: WeightSheet, actions: BodyWeightActions) {
 }
 
 /**
- * The typed kilograms, big (Pixelify 44sp) in a 132×72dp `bg` box with a decimal keyboard.
+ * The typed kilograms, big (Pixelify 44sp) in a [width]×72dp `bg` box with a decimal keyboard.
  * Like PixelTextField it keeps its own copy of the text, and takes [text] again only when it
- * changes from outside (− and +), so typing never waits for the ViewModel.
+ * changes from outside (− and +), so typing never waits for the ViewModel. [error] turns the
+ * border `danger` and is read out. Also the set weight field of the workout's weight sheet,
+ * which passes a longer [maxLength] (`102.25`) and [autoFocus] to open with the keyboard up.
  */
 @Composable
-private fun KgField(text: String, isError: Boolean, onChange: (String) -> Unit, onDone: () -> Unit) {
+internal fun KgField(
+    text: String,
+    error: String?,
+    onChange: (String) -> Unit,
+    onDone: () -> Unit,
+    width: Dp = 132.dp,
+    maxLength: Int = 5,
+    autoFocus: Boolean = false,
+) {
     val colors = DinoTheme.colors
     var field by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
     var lastText by remember { mutableStateOf(text) }
@@ -177,21 +196,24 @@ private fun KgField(text: String, isError: Boolean, onChange: (String) -> Unit, 
         if (text != field.text) field = TextFieldValue(text, TextRange(text.length))
     }
     val description = stringResource(R.string.bw_kg_field_cd)
-    val error = if (isError) stringResource(R.string.bw_kg_error) else null
+    val focus = remember { FocusRequester() }
+    if (autoFocus) {
+        LaunchedEffect(Unit) { focus.requestFocus() }
+    }
     Box(
         Modifier
-            .width(132.dp)
+            .width(width)
             .height(72.dp)
             .clip(SteppedShape)
             .background(colors.bg)
-            .steppedBorder(if (isError) colors.danger else colors.outline),
+            .steppedBorder(if (error != null) colors.danger else colors.outline),
         contentAlignment = Alignment.Center,
     ) {
         BasicTextField(
             value = field,
             onValueChange = { next ->
-                // Digits and one decimal mark only, at most 5 characters (`123.4`).
-                val cleaned = next.text.filter { it.isDigit() || it == '.' || it == ',' }.take(5)
+                // Digits and decimal marks only, at most [maxLength] characters (`123.4`).
+                val cleaned = next.text.filter { it.isDigit() || it == '.' || it == ',' }.take(maxLength)
                 val changed = cleaned != field.text
                 field = next.copy(text = cleaned, selection = if (cleaned == next.text) next.selection else TextRange(cleaned.length))
                 if (changed) onChange(cleaned)
@@ -203,6 +225,7 @@ private fun KgField(text: String, isError: Boolean, onChange: (String) -> Unit, 
             keyboardActions = KeyboardActions(onDone = { onDone() }),
             modifier = Modifier
                 .fillMaxWidth()
+                .focusRequester(focus)
                 .semantics {
                     contentDescription = description
                     if (error != null) this.error(error)

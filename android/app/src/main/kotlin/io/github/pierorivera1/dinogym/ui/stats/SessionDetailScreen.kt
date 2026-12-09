@@ -45,8 +45,7 @@ import io.github.pierorivera1.dinogym.ui.components.ConfirmSheet
 import io.github.pierorivera1.dinogym.ui.components.Cursor
 import io.github.pierorivera1.dinogym.ui.components.DangerIconButton
 import io.github.pierorivera1.dinogym.ui.components.ExerciseTile
-import io.github.pierorivera1.dinogym.ui.components.PixelIcon
-import io.github.pierorivera1.dinogym.ui.components.RaisedBox
+import io.github.pierorivera1.dinogym.ui.components.StepButton
 import io.github.pierorivera1.dinogym.ui.components.TopBar
 import io.github.pierorivera1.dinogym.ui.home.shortDate
 import io.github.pierorivera1.dinogym.ui.theme.DinoTheme
@@ -336,9 +335,8 @@ private fun StepperRow(
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             label()
         }
-        RaisedBox(onDecrease, colors.surface, colors.outline, Modifier.size(48.dp).semantics { contentDescription = decreaseDescription }) {
-            PixelIcon(R.drawable.ic_px_minus, colors.outline, size = 24.dp)
-        }
+        // Held, − and + repeat like the workout's (decision 130).
+        StepButton(onDecrease, decreaseDescription, R.drawable.ic_px_minus, Modifier.size(48.dp), iconSize = 24.dp)
         Text(
             value,
             style = DinoTheme.type.title.copy(fontSize = valueSize, lineHeight = valueSize),
@@ -347,8 +345,6 @@ private fun StepperRow(
             maxLines = 1,
             modifier = Modifier.width(valueWidth),
         )
-        RaisedBox(onIncrease, colors.surface, colors.outline, Modifier.size(48.dp).semantics { contentDescription = increaseDescription }) {
-            PixelIcon(R.drawable.ic_px_plus, colors.outline, size = 24.dp)
-        }
+        StepButton(onIncrease, increaseDescription, R.drawable.ic_px_plus, Modifier.size(48.dp), iconSize = 24.dp)
     }
 }

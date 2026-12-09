@@ -27,8 +27,8 @@
     <string name="workout_next_finish">Terminar entreno</string>
     <string name="workout_edit_set">Corregir</string>
     <string name="label_kg">KG</string>
-    <string name="cd_less_kg">2,5 kg menos</string>
-    <string name="cd_more_kg">2,5 kg más</string>
+    <string name="cd_less_kg">Menos peso, mantén para repetir</string>
+    <string name="cd_more_kg">Más peso, mantén para repetir</string>
     <string name="cd_rest_time">Descanso de %1$s, toca para cambiar</string>
     <string name="action_done">HECHO</string>
     <string name="action_delete">BORRAR</string>

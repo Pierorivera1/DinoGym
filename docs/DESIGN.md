@@ -19,6 +19,8 @@ Decision 16 still applies: a screen is built only after its mock is approved.
 | Rest time picker (sheet) | `RestPicker.dc.html` | Approved |
 | Rest timer | `Rest.dc.html` | Approved |
 | Workout summary | `Summary.dc.html` | Approved |
+| Weight entry (type the weight, hold to repeat, weight step) | `WeightEntry.dc.html` | Mocked and approved 2026-12-09 (decision 130). Built (decision 130) |
+| Undo, exercise list, finishing | `WorkoutFixes.dc.html` | Mocked and approved 2026-12-09 (decision 131) |
 | Programs list (programs and routines) | `ProgramList.dc.html` | Mocked 2026-11-16, approved 2026-11-22 (decision 122). Built (task 7) |
 | Program editor (name, type, cycle) | `ProgramEdit.dc.html` | Mocked 2026-11-16, approved 2026-11-22 (decision 122). Built (task 7) |
 | Routine editor | `RoutineEdit.dc.html` | Mocked 2026-11-16, approved 2026-11-22 (decision 122). Built (task 7) |
@@ -119,7 +121,7 @@ Pixelify Sans covers á é í ó ú ü ñ ¿ ¡ in both cases (checked on the st
 | **Danger icon button** | Transparent, `danger` border and icon (the ✕ that ends a workout) |
 | **Text box** | `bg` fill, 3dp `outline` border, hard shadow, `body` text starting with `* `. Optional 48dp mascot on the left. Typewriter at about 40 chars/s; tap skips; off with reduced motion |
 | **Stat bar** | `label`, a row of 2dp-outlined blocks (filled `primary`, current `select`, empty transparent), then `current/total` in Pixelify |
-| **Stepper** | `label` on the left; − and + 64dp `surface` buttons around the number in `numberXl` |
+| **Stepper** | `label` on the left; − and + 64dp `surface` buttons around the number in `numberXl`. Holding − or + repeats the step after 400 ms, every 100 ms (decision 130). In the active set card the KG number is a 104×64dp `bg` box with an `outline` border, Pixelify 44sp, that opens the weight sheet; with a KG row both rows use 12dp gaps and a 104dp number cell so the buttons line up |
 | **Set row (done)** | `surface`, `success` border, check icon, set label, reps; a `select` tag `▲ NEW BEST` / `▲ RÉCORD` when set 1 beats the previous best |
 | **Active set card** | `selBg` / `selBorder` / `selText`, hard shadow, cursor before `SET 2 OF 2`, stepper, "Pre-filled from last session". The stepper label and that footer are `muted` in Night and `outline` in Day, where `muted` on `select` is only 3.77:1 (decision 127) |
 | **Window sheet** | Title bar (`surface2` in Night, `teal` in Day) with a square 44dp close box inside a 48dp touch target; body on `surface`; `scrim` behind |
@@ -130,7 +132,7 @@ Pixelify Sans covers á é í ó ú ü ñ ¿ ¡ in both cases (checked on the st
 | **Section header** (new) | `label` on the left, a 48dp secondary `+ NEW` button on the right. The add action for every list (programs, routines, exercises) |
 | **Top bar** (new) | 56dp grid `48 / 1fr / 48`: back (secondary icon button, `action` border, back arrow), title in `title` 22sp, then a danger trash button or an empty cell |
 | **Text field** (new) | `label` above; 52dp box, `bg` fill, 2dp `outline` border, stepped, `body` 16sp. No focus colour change in the mocks |
-| **Segmented control** (new) | 2–4 equal boxes, 4dp gaps, 48dp tall. Unselected: secondary button. Selected: `select` fill, `onSelect` text, `outline` border, no bands (looks pressed). Used as tabs (Stats, library filter) and as a radio group (type, kind, reps mode, theme) |
+| **Segmented control** (new) | 2–4 equal boxes (5 for the weight step choices, decision 130), 4dp gaps, 48dp tall. Unselected: secondary button. Selected: `select` fill, `onSelect` text, `outline` border, no bands (looks pressed). Used as tabs (Stats, library filter) and as a radio group (type, kind, reps mode, theme) |
 | **Switch** (new) | 60×32 stepped box, 2dp `outline` border, 4dp padding, 20dp square knob. Off: `surface2` fill, knob `outline`, left. On: `primary` fill, knob `onPrimary`, right. The touch target is 64×48 |
 | **Reorderable row** (new) | 40dp drag handle (drag icon in `muted`) on the left, content, a 48dp remove button on the right. Long-press the handle to drag; TalkBack gets "Move up" / "Move down" actions |
 | **Checkbox** (new) | 28dp square, 2dp `outline` border. Checked: `select` fill with the check icon in `onSelect`. The whole row is the target |

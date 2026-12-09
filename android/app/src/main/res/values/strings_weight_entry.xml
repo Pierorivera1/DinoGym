@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Weight entry in the workout (WeightEntry.dc.html, decision 130). -->
+<resources>
+    <string name="weight_hint">tap the weight to type it, hold − or + to repeat</string>
+    <string name="cd_type_weight">Weight %1$s kilograms, tap to type</string>
+    <string name="weight_sheet_title">WEIGHT · SET %1$d</string>
+    <string name="weight_step_label">− / + STEP (KG)</string>
+    <string name="weight_step_help">For %1$s in every routine. Use 2 for dumbbells that go 20, 22, 24.</string>
+    <string name="weight_sheet_done">DONE</string>
+    <string name="weight_sheet_error">Enter a weight from 0 to 500 kg.</string>
+</resources>

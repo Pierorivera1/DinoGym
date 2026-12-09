@@ -5,7 +5,8 @@ import io.github.pierorivera1.dinogym.domain.model.ExerciseIcon
 import io.github.pierorivera1.dinogym.domain.model.ExerciseKind
 import io.github.pierorivera1.dinogym.domain.model.ProgramType
 import io.github.pierorivera1.dinogym.domain.rules.WeightField
-import io.github.pierorivera1.dinogym.ui.workout.WEIGHT_STEP_KG
+import io.github.pierorivera1.dinogym.data.repository.WeightStepRepository
+import io.github.pierorivera1.dinogym.domain.rules.SetWeightRules
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -39,6 +40,8 @@ data class SessionExercise(
     val sets: List<SetChip>,
     /** The exercise shows the weight field ([WeightField]): its sets can get a weight in the editor. */
     val showsWeight: Boolean = false,
+    /** The exercise's − / + step for the weight (decision 130). */
+    val weightStepKg: Double = SetWeightRules.DEFAULT_STEP_KG,
 )
 
 /** One set chip: `SET n` over the reps. */
@@ -61,21 +64,31 @@ data class EditingSet(
     val weightKg: Double?,
     val showsWeight: Boolean = weightKg != null,
     val loggedWeightKg: Double? = weightKg,
+    /** The exercise's − / + step for the weight (decision 130). */
+    val weightStepKg: Double = SetWeightRules.DEFAULT_STEP_KG,
 ) {
     val hasWeightStepper: Boolean get() = showsWeight || weightKg != null
 
-    /** − / + on the KG stepper, [steps] plates of [WEIGHT_STEP_KG]; never below 0. */
+    /** − / + on the KG stepper, [steps] of the exercise's [weightStepKg]; within 0–500 kg. */
     fun stepWeight(steps: Int): EditingSet {
         if (!hasWeightStepper) return this
-        val kg = ((weightKg ?: 0.0) + steps * WEIGHT_STEP_KG).coerceAtLeast(0.0)
+        val kg = SetWeightRules.nudge(weightKg ?: 0.0, steps, weightStepKg)
         return copy(weightKg = WeightField.edited(loggedWeightKg, kg))
     }
 }
 
 /** Builds [SessionDetailUiState]. A plain function, so it is unit-tested. */
 object SessionDetailMapper {
-    /** [newBests] are the exercise ids whose set 1 set a new best in this session. */
-    fun map(detail: SessionDetail?, newBests: Set<String>, zone: ZoneId): SessionDetailUiState {
+    /**
+     * [newBests] are the exercise ids whose set 1 set a new best in this session; [weightSteps]
+     * the exercises' weight steps that were set (decision 130).
+     */
+    fun map(
+        detail: SessionDetail?,
+        newBests: Set<String>,
+        zone: ZoneId,
+        weightSteps: Map<String, Double> = emptyMap(),
+    ): SessionDetailUiState {
         if (detail == null) return SessionDetailUiState(isLoading = false, isMissing = true)
         val session = detail.session
         val programType = detail.programType ?: ProgramType.CALISTHENICS
@@ -94,6 +107,7 @@ object SessionDetailMapper {
                     isNewBest = exercise.id in newBests,
                     sets = sets.map { SetChip(it.id, it.setIndex, it.reps, it.weightKg) },
                     showsWeight = WeightField.isShown(programType, exercise.weightEnabled),
+                    weightStepKg = WeightStepRepository.stepFor(weightSteps, exercise.id),
                 )
             },
         )
