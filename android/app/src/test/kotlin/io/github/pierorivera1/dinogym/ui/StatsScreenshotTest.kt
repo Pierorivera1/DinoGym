@@ -177,6 +177,8 @@ private object StatsSamples {
             ProgressListRow("3", if (spanish) "Front lever + dominadas" else "Front lever + pulls", ExerciseIcon.LEVER, SetOneResult("s", 1, 4, null), false),
             ProgressListRow("4", if (spanish) "Dominadas" else "Pull-ups", ExerciseIcon.PULL_UP, SetOneResult("s", 1, 7, null), false),
             ProgressListRow("5", if (spanish) "Remo" else "Rows", ExerciseIcon.ROW, null, false),
+            // Archived with history: listed last with ARCHIVED (decision 129).
+            ProgressListRow("6", "Muscle-up", ExerciseIcon.PULL_UP, SetOneResult("s", 1, 3, null), false, archived = true),
         ),
     )
 

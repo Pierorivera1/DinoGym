@@ -40,6 +40,7 @@ import io.github.pierorivera1.dinogym.ui.components.PixelIcon
 import io.github.pierorivera1.dinogym.ui.components.SectionHeader
 import io.github.pierorivera1.dinogym.ui.components.SegmentedControl
 import io.github.pierorivera1.dinogym.ui.components.Tag
+import io.github.pierorivera1.dinogym.ui.components.TagStyle
 import io.github.pierorivera1.dinogym.ui.components.TextBox
 import io.github.pierorivera1.dinogym.ui.home.shortDate
 import io.github.pierorivera1.dinogym.ui.theme.DinoTheme
@@ -177,17 +178,23 @@ private fun ProgressRowItem(row: ProgressListRow, onClick: () -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
     val bestText = row.best?.let { StatsFormat.setOne(it, row.usesWeight, locale) }
     val status = stringResource(if (row.best != null) R.string.stats_progress_best else R.string.stats_progress_none)
-    val description = listOfNotNull(stringResource(R.string.stats_open_progress_cd, row.name), status, bestText).joinToString(", ")
+    val archivedTag = if (row.archived) stringResource(R.string.stats_progress_archived) else null
+    val description = listOfNotNull(stringResource(R.string.stats_open_progress_cd, row.name), archivedTag, status, bestText)
+        .joinToString(", ")
     ListRow(onClick, description) {
         ExerciseTile(row.icon, size = 48.dp, iconSize = 32.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(
-                row.name,
-                style = DinoTheme.type.body.copy(fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold),
-                color = colors.outline,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    row.name,
+                    style = DinoTheme.type.body.copy(fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold),
+                    color = colors.outline,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (archivedTag != null) Tag(archivedTag, style = TagStyle.Outlined)
+            }
             Text(
                 status,
                 style = DinoTheme.type.body.copy(fontSize = 13.sp, lineHeight = 16.sp),

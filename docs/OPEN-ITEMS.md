@@ -88,6 +88,7 @@ As of 2026-11-21. Remove an item when it is done or decided, and record decision
 - [ ] On a phone at 130% and 200% system font, in landscape: the rest timer and the active exercise (scrolling with SKIP REST pinned), Home, the library, Stats and Weight. The JVM screenshots cover 130% and 150% portrait only
 - [ ] On a phone, for tasks 7–11: drag to reorder in the cycle and routine editors, the exercise picker → exercise editor round trip, editing a past set, the theme switch, the kg keyboard on a weigh-in, Back closing sheets, TalkBack on the new screens
 - [ ] When Night or Day is forced against the phone's dark mode, the window background shows the phone's mode for a moment at launch (decision 46)
+- [ ] On a phone, for decision 129: Back from an untouched `+ NEW` exercise, program and routine removes it (and the deletion syncs); SHOW ONLY on a logged exercise asks first; Home's Last workout row opens the session and Back returns Home; Stats and the library filter keep their segment across tabs. A `NEW ROUTINE` step made from the program editor's sheet is in the cycle at once, so it is never removed this way
 
 - [ ] The AWS free-tier terms for a new account (AWS changed them in 2025); [WISHLIST.md](WISHLIST.md) assumes the always-free allowances
 - [ ] The r/bodyweightfitness Recommended Routine wiki against the mirror used in [research/exercise-selection.md](research/exercise-selection.md)

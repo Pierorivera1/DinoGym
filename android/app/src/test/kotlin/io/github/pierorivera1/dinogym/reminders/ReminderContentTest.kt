@@ -36,7 +36,7 @@ class ReminderContentTest {
     private fun home(next: HomeNext?, lastOn: LocalDate? = null) = HomeUiState(
         today = sunday,
         program = next?.let { HomeProgram("p", "Mine", 1, 3, listOf(CycleCell("Pull", true)), it) },
-        lastWorkout = lastOn?.let { LastWorkout("Legs", it) },
+        lastWorkout = lastOn?.let { LastWorkout("Legs", it, "s1") },
     )
 
     private fun session(start: LocalDateTime, minutes: Long, sets: Int): SessionListItem {

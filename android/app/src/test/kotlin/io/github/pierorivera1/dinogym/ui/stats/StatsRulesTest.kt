@@ -78,6 +78,22 @@ class StatsRulesTest {
     }
 
     @Test
+    fun progressListAddsArchivedExercisesWithHistoryAfterTheActiveOnes() {
+        fun ex(id: String, kind: ExerciseKind = ExerciseKind.REPS) = Exercise(id, id, ExerciseIcon.GENERIC, kind, null, false, true)
+        val state = ProgressListMapper.map(
+            listOf(Exercise("dips", "dips", ExerciseIcon.DIP, ExerciseKind.REPS, null, false, false)),
+            mapOf(
+                "dips" to SetOneResult("s", 1, 8, null),
+                "muscle-up" to SetOneResult("s", 1, 3, null),
+                "rope" to SetOneResult("s", 1, 1, null),
+            ),
+            archived = listOf(ex("muscle-up"), ex("never-logged"), ex("rope", ExerciseKind.SHOW_ONLY)),
+        )
+        assertEquals(listOf("dips", "muscle-up"), state.rows.map { it.exerciseId })
+        assertEquals(listOf(false, true), state.rows.map { it.archived })
+    }
+
+    @Test
     fun yAxisLeavesRoomAboveTheBest() {
         assertEquals(listOf(4.0, 5.0, 6.0, 7.0, 8.0), ChartScale.yAxis(listOf(4.0, 5.0, 6.0, 7.0), whole = true).ticks)
         assertEquals(listOf(7.0, 8.0), ChartScale.yAxis(listOf(7.0), whole = true).ticks)

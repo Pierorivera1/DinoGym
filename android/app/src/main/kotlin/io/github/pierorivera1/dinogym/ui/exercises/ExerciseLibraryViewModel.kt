@@ -6,7 +6,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.pierorivera1.dinogym.R
 import io.github.pierorivera1.dinogym.data.repository.ExerciseRepository
-import kotlinx.coroutines.flow.MutableStateFlow
+import io.github.pierorivera1.dinogym.ui.navigation.TabMemory
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -22,9 +22,11 @@ import javax.inject.Inject
 class ExerciseLibraryViewModel @Inject constructor(
     private val exerciseRepository: ExerciseRepository,
     private val app: Application,
+    memory: TabMemory,
 ) : ViewModel() {
 
-    private val filter = MutableStateFlow(LibraryFilter.ACTIVE)
+    /** Kept in [TabMemory], so the library reopens on the filter last chosen. */
+    private val filter = memory.libraryFilter
 
     /** True while `+ NEW` is writing, so a double tap does not create two exercises. */
     private var creating = false

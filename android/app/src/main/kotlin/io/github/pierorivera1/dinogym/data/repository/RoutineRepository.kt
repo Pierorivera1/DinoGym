@@ -99,6 +99,21 @@ class RoutineRepository @Inject constructor(
         routineDao.softDelete(id, now)
     }
 
+    /**
+     * Soft-deletes routine [id] when it is still what `+ NEW` created: named [defaultName], no
+     * exercises, in no program's cycle and never started (decision 129). Returns whether it
+     * was deleted. Sync sends the deletion like any other soft delete (decision 36).
+     */
+    suspend fun discardIfEmpty(id: String, defaultName: String): Boolean = db.withWriteTransaction {
+        val routine = routineDao.getById(id)
+        val empty = routine != null && routine.name == defaultName &&
+            routineDao.getItems(id).isEmpty() &&
+            programDao.getStepsUsingRoutine(id).isEmpty() &&
+            routineDao.countSessions(id) == 0
+        if (empty) routineDao.softDelete(id, clock.millis())
+        empty
+    }
+
     /** Adds an exercise at the end of the routine and returns the new routine-exercise id. */
     suspend fun addExercise(
         routineId: String,

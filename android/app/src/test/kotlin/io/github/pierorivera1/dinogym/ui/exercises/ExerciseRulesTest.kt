@@ -20,6 +20,40 @@ class ExerciseRulesTest {
         archived: Boolean = false,
     ) = Exercise(id, name, ExerciseIcon.LEVER, kind, template, weightEnabled = false, archived = archived)
 
+    // Kind switch and + NEW clean-up (decision 129)
+
+    @Test
+    fun onlyShowOnlyWithLoggedSetsAsksFirst() {
+        assertTrue(ExerciseEditRules.needsKindConfirm(ExerciseKind.REPS, ExerciseKind.SHOW_ONLY, loggedSets = 12))
+        assertTrue(ExerciseEditRules.needsKindConfirm(ExerciseKind.TEMPLATE, ExerciseKind.SHOW_ONLY, loggedSets = 1))
+        assertFalse(ExerciseEditRules.needsKindConfirm(ExerciseKind.REPS, ExerciseKind.SHOW_ONLY, loggedSets = 0))
+        assertFalse(ExerciseEditRules.needsKindConfirm(ExerciseKind.REPS, ExerciseKind.TEMPLATE, loggedSets = 12))
+        assertFalse(ExerciseEditRules.needsKindConfirm(ExerciseKind.SHOW_ONLY, ExerciseKind.REPS, loggedSets = 12))
+        assertFalse(ExerciseEditRules.needsKindConfirm(ExerciseKind.SHOW_ONLY, ExerciseKind.SHOW_ONLY, loggedSets = 12))
+    }
+
+    @Test
+    fun anExerciseIsUntouchedOnlyWithEveryDefault() {
+        val fresh = Exercise("x", "New exercise", ExerciseIcon.GENERIC, ExerciseKind.REPS, null, weightEnabled = false, archived = false)
+        assertTrue(ExerciseEditRules.isUntouchedNew(fresh, "New exercise"))
+        // A pattern tried and switched back leaves its pattern, but the exercise is still plain reps.
+        assertTrue(ExerciseEditRules.isUntouchedNew(fresh.copy(template = "{n}"), "New exercise"))
+        assertFalse(ExerciseEditRules.isUntouchedNew(fresh.copy(name = "Face pull"), "New exercise"))
+        assertFalse(ExerciseEditRules.isUntouchedNew(fresh.copy(icon = ExerciseIcon.ROW), "New exercise"))
+        assertFalse(ExerciseEditRules.isUntouchedNew(fresh.copy(kind = ExerciseKind.SHOW_ONLY), "New exercise"))
+        assertFalse(ExerciseEditRules.isUntouchedNew(fresh.copy(weightEnabled = true), "New exercise"))
+        assertFalse(ExerciseEditRules.isUntouchedNew(fresh.copy(archived = true), "New exercise"))
+        // A blank name is not stored: the default stays, so it is still untouched.
+        val blank = ExerciseEditRules.toStore(fresh.copy(name = "  "), fresh)
+        assertTrue(ExerciseEditRules.isUntouchedNew(blank, "New exercise"))
+    }
+
+    @Test
+    fun theSheetCountTravelsIntoTheState() {
+        assertEquals(12, ExerciseEditRules.uiState(exercise(), emptyList(), showOnlyConfirm = 12).showOnlyConfirm)
+        assertEquals(null, ExerciseEditRules.uiState(exercise(), emptyList()).showOnlyConfirm)
+    }
+
     // Pattern rules
 
     @Test

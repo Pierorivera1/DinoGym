@@ -4,6 +4,7 @@ import io.github.pierorivera1.dinogym.data.repository.CycleStepInfo
 import io.github.pierorivera1.dinogym.data.repository.ProgramWithCycle
 import io.github.pierorivera1.dinogym.data.repository.RoutineDetail
 import io.github.pierorivera1.dinogym.data.repository.RoutineItem
+import io.github.pierorivera1.dinogym.data.repository.SessionListItem
 import io.github.pierorivera1.dinogym.domain.model.CycleStep
 import io.github.pierorivera1.dinogym.domain.model.Exercise
 import io.github.pierorivera1.dinogym.domain.model.ExerciseIcon
@@ -68,6 +69,13 @@ class HomeStateMapperTest {
         val session = Session("s", "pull", "p", startedAt = 0, endedAt = null, currentPosition = 1)
         val state = HomeStateMapper.map(today, ZoneOffset.UTC, program(0), session, null, pull, emptyMap())
         assertTrue((state.program!!.next as HomeNext.Workout).inProgress)
+    }
+
+    @Test
+    fun `the last workout row carries its session, to open it`() {
+        val last = SessionListItem(Session("s9", "pull", "p", startedAt = 0, endedAt = 60_000, currentPosition = 0), "Pull", 6)
+        val state = HomeStateMapper.map(today, ZoneOffset.UTC, null, null, last, null, emptyMap())
+        assertEquals(LastWorkout("Pull", LocalDate.of(1970, 1, 1), "s9"), state.lastWorkout)
     }
 
     @Test

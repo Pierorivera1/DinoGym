@@ -231,7 +231,7 @@ private object SampleData {
                 lastSetOne = LastSetOne(if (spanish) "Dominadas" else "Pull-ups", 6),
             ),
         ),
-        lastWorkout = LastWorkout("Lower", LocalDate.of(2026, 11, 14)),
+        lastWorkout = LastWorkout("Lower", LocalDate.of(2026, 11, 14), "s1"),
     )
 
     fun homeRestDay(spanish: Boolean) = HomeUiState(
@@ -244,7 +244,7 @@ private object SampleData {
             cycle = cycle(3),
             next = HomeNext.RestDay(followingRoutine = "Upper"),
         ),
-        lastWorkout = LastWorkout("Legs", LocalDate.of(2026, 11, 15)),
+        lastWorkout = LastWorkout("Legs", LocalDate.of(2026, 11, 15), "s1"),
     )
 
     fun workout(spanish: Boolean) = WorkoutUiState(

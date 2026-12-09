@@ -33,6 +33,12 @@
     <string name="exercise_kind_pattern">PATTERN</string>
     <string name="exercise_kind_show_only">SHOW ONLY</string>
     <string name="exercise_kind_show_only_help">Shown in the routine but never logged, like jump rope at the end of Legs.</string>
+    <!-- Asked before switching an exercise with logged sets to SHOW ONLY. %1$s is its name, %2$d the logged sets. -->
+    <string name="exercise_show_only_confirm_title">SHOW ONLY?</string>
+    <plurals name="exercise_show_only_confirm_message">
+        <item quantity="one">%1$s has %2$d logged set. As SHOW ONLY it is no longer logged in workouts and leaves PROGRESS. Its history stays: switch back to REPS or PATTERN to see it again.</item>
+        <item quantity="other">%1$s has %2$d logged sets. As SHOW ONLY it is no longer logged in workouts and leaves PROGRESS. Its history stays: switch back to REPS or PATTERN to see it again.</item>
+    </plurals>
     <string name="exercise_pattern_label">PATTERN</string>
     <string name="exercise_pattern_help">{n} is the number you log. Shows as:</string>
     <string name="exercise_pattern_error">Put {n} where the logged number goes. The last pattern with {n} is kept until then.</string>

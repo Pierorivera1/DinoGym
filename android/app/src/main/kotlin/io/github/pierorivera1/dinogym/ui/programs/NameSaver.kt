@@ -51,3 +51,12 @@ internal class NameSaver(
         appScope.launch { writeLock.withLock { save(name) } }
     }
 }
+
+/**
+ * Whether an editor that `+ NEW` opened is left as it was created (decision 129): nothing was
+ * written besides the name ([wroteSomething] false), and the name as typed ([draft], null if
+ * never typed) is still blank or [defaultName], so the stored name is the default. Leaving
+ * such an editor deletes the row; the repository checks the database again before it does.
+ */
+internal fun isUntouchedNew(wroteSomething: Boolean, draft: String?, defaultName: String): Boolean =
+    !wroteSomething && (draft == null || draft.isBlank() || draft.trim() == defaultName)

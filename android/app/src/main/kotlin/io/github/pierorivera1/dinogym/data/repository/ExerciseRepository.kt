@@ -76,4 +76,15 @@ class ExerciseRepository @Inject constructor(
     )
 
     suspend fun setArchived(id: String, archived: Boolean) = exerciseDao.setArchived(id, archived, clock.millis())
+
+    /** How many sets were ever logged for exercise [id] (deleted sessions not counted). */
+    suspend fun countLoggedSets(id: String): Int = exerciseDao.countLoggedSets(id)
+
+    /**
+     * Soft-deletes exercise [id] when it is still exactly what `+ NEW` created ([defaultName]
+     * and the defaults) and nothing uses it: no routine, no logged set. Returns whether it was
+     * deleted. Sync sends the deletion like any other soft delete (decision 36).
+     */
+    suspend fun discardIfUnused(id: String, defaultName: String): Boolean =
+        exerciseDao.softDeleteIfUnused(id, defaultName, clock.millis()) > 0
 }
