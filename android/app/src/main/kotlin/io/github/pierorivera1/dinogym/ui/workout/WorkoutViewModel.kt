@@ -49,8 +49,8 @@ internal sealed interface WorkoutLoad {
 /**
  * The active exercise screen. Every logged set is written to Room at once (the repository
  * does it), so the workout survives the app being killed. After a set it starts the rest
- * timer with the exercise's rest time, moves on to the next exercise when the sets are done,
- * and finishes the workout after the last one. What is typed for the set not logged yet
+ * timer with the exercise's rest time and moves on to the next exercise when the sets are done;
+ * after the last one it waits for FINISH WORKOUT (decision 131). What is typed for the set not logged yet
  * (stepper values and note) is kept in [SavedStateHandle] to survive process death too.
  */
 @HiltViewModel
@@ -58,6 +58,7 @@ class WorkoutViewModel @Inject constructor(
     private val workoutRepository: WorkoutRepository,
     private val routineRepository: RoutineRepository,
     private val restTimer: RestTimer,
+    private val setUndo: LoggedSetUndo,
     private val app: Application,
     clock: Clock,
     savedState: SavedStateHandle,
@@ -70,6 +71,12 @@ class WorkoutViewModel @Inject constructor(
     private val typed = WorkoutDraftStore(savedState)
     private val sheet = MutableStateFlow<WorkoutSheet>(WorkoutSheet.None)
 
+    /** ONE MORE SET on a complete exercise: the card is back for that set (decision 131). */
+    private val extraSet = MutableStateFlow<ExtraSet?>(null)
+
+    /** The sheet, the extra set card and the UNDO offer, joined so [state] combines five flows. */
+    private val screenExtras = combine(sheet, extraSet, setUndo.offer) { sheet, extra, undo -> Triple(sheet, extra, undo) }
+
     private val eventChannel = Channel<WorkoutEvent>(Channel.BUFFERED)
 
     /** Navigation requests; the screen collects them once each. */
@@ -81,9 +88,9 @@ class WorkoutViewModel @Inject constructor(
     /** Set when this screen ends the workout, so the session disappearing is not treated as "gone". */
     private var ending = false
 
-    val state: StateFlow<WorkoutUiState> = combine(load, typed.draftFlow, typed.noteFlow, sheet, secondTicker(clock)) { load, draft, note, sheet, now ->
+    val state: StateFlow<WorkoutUiState> = combine(load, typed.draftFlow, typed.noteFlow, screenExtras, secondTicker(clock)) { load, draft, note, extras, now ->
         when (load) {
-            is WorkoutLoad.Ready -> WorkoutStateMapper.map(load.workout, now, draft, note, sheet)
+            is WorkoutLoad.Ready -> WorkoutStateMapper.map(load.workout, now, draft, note, extras.first, extras.second, extras.third)
             else -> WorkoutUiState(isLoading = true)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WorkoutUiState())
@@ -92,6 +99,17 @@ class WorkoutViewModel @Inject constructor(
         viewModelScope.launch {
             load.collect { if (it is WorkoutLoad.Missing && !ending) eventChannel.send(WorkoutEvent.Exit) }
         }
+        // UNDO (here or on the rest screen) puts the set's values back in the card to change them.
+        viewModelScope.launch {
+            setUndo.undone.collect { if (it != null) restoreUndone() }
+        }
+    }
+
+    private fun restoreUndone() {
+        val set = setUndo.takeUndone() ?: return
+        typed.draft = SetDraft(set.exerciseId, set.setIndex, set.reps, set.weightKg)
+        typed.note = set.note.orEmpty()
+        extraSet.value = if (WorkoutRules.undoNeedsExtraCard(set.setIndex, set.targetSets)) ExtraSet(set.exerciseId, set.setIndex) else null
     }
 
     private val workout: ActiveWorkout? get() = (load.value as? WorkoutLoad.Ready)?.workout
@@ -109,8 +127,10 @@ class WorkoutViewModel @Inject constructor(
     }
 
     /**
-     * LOG SET: writes the set, then rests (unless the rest is 0:00 or the workout is over),
-     * moving to the next exercise once this one has all its sets.
+     * LOG SET: writes the set, then rests (unless the rest is 0:00 or the workout stays on a
+     * complete exercise), moving to the next exercise that is not done once this one has all
+     * its sets. After the last one it stays, for FINISH WORKOUT (decision 131). UNDO is offered
+     * on the rest screen, or here when no rest starts.
      */
     fun logSet() {
         val w = workout ?: return
@@ -121,34 +141,88 @@ class WorkoutViewModel @Inject constructor(
             val values = WorkoutStateMapper.currentValues(w, ex, typed.draft)
             // The same rule as the NEW BEST tag on set 1 of the logged sets list.
             val newBest = ex.loggedSets.isEmpty() && ex.isNewBest(values.reps, values.weightKg)
-            workoutRepository.logSet(w.session.id, ex.exercise.id, values.reps, values.weightKg, typed.note.trim().ifEmpty { null })
+            val note = typed.note.trim().ifEmpty { null }
+            val setId = workoutRepository.logSet(w.session.id, ex.exercise.id, values.reps, values.weightKg, note)
             eventChannel.send(WorkoutEvent.SetLogged(newBest))
             typed.clear()
-            val move = WorkoutRules.afterLog(ex.loggedSets.size + 1, ex.routineExercise.sets, w.session.currentPosition, w.exercises.size)
-            if (move.finishes) {
-                finish(w.session.id)
-                return@launch
-            }
-            if (move.position != w.session.currentPosition) workoutRepository.setCurrentPosition(w.session.id, move.position)
+            extraSet.value = null
+            val position = w.session.currentPosition
+            val progress = WorkoutStateMapper.progressOf(w).toMutableList()
+            progress[position] = progress[position].copy(logged = progress[position].logged + 1)
+            val next = WorkoutRules.afterLog(position, progress)
+            setUndo.logged(
+                LoggedSet(
+                    sessionId = w.session.id,
+                    setId = setId,
+                    exerciseId = ex.exercise.id,
+                    exerciseName = ex.exercise.name,
+                    setIndex = ex.loggedSets.size + 1,
+                    targetSets = ex.routineExercise.sets,
+                    reps = values.reps,
+                    weightKg = values.weightKg,
+                    note = note,
+                    positionBefore = position,
+                ),
+            )
+            if (next != position) workoutRepository.setCurrentPosition(w.session.id, next)
             val rest = ex.routineExercise.restSeconds
-            if (rest > 0) {
-                val sameExercise = move.position == w.session.currentPosition
-                restTimer.start(rest, nextLabel(w, move.position, if (sameExercise) ex.loggedSets.size + 2 else 1))
+            if (rest > 0 && WorkoutRules.restsAfterLog(position, next, progress)) {
+                restTimer.start(rest, nextLabel(w, next, progress[next].logged + 1))
                 eventChannel.send(WorkoutEvent.OpenRest)
             }
         }
     }
 
-    /** SKIP, or DONE on a show-only exercise: next exercise, or finish after the last. */
+    /**
+     * SKIP, DONE on a show-only exercise, or NEXT EXERCISE: the next exercise that is not done,
+     * or past the last one, where FINISH WORKOUT waits (decision 131: no finishing by itself).
+     */
     fun moveOn() {
         val w = workout ?: return
         if (ending) return
         writes.launch(viewModelScope) {
             typed.clear()
-            val move = WorkoutRules.moveOn(w.session.currentPosition, w.exercises.size)
-            if (move.finishes) finish(w.session.id) else workoutRepository.setCurrentPosition(w.session.id, move.position)
+            extraSet.value = null
+            workoutRepository.setCurrentPosition(w.session.id, WorkoutRules.moveOn(w.session.currentPosition, WorkoutStateMapper.progressOf(w)))
         }
     }
+
+    /** Tapping the EXERCISE bar. */
+    fun openExerciseList() {
+        sheet.value = WorkoutSheet.ExerciseList
+    }
+
+    /** A row of the exercise list, or GO TO IT: jumps to that exercise; what was typed is dropped. */
+    fun goTo(position: Int) {
+        val w = workout ?: return
+        sheet.value = WorkoutSheet.None
+        if (ending || position == w.session.currentPosition || position !in w.exercises.indices) return
+        writes.launch(viewModelScope) {
+            typed.clear()
+            extraSet.value = null
+            workoutRepository.setCurrentPosition(w.session.id, position)
+        }
+    }
+
+    /** ONE MORE SET on a complete exercise: the card comes back for a set past the target. */
+    fun oneMoreSet() {
+        val ex = workout?.currentExercise ?: return
+        extraSet.value = ExtraSet(ex.exercise.id, ex.loggedSets.size + 1)
+    }
+
+    /** FINISH WORKOUT: saves and finishes like SAVE AND FINISH; with nothing logged it asks (✕ sheet). */
+    fun finishWorkout() {
+        val w = workout ?: return
+        if (w.exercises.none { it.loggedSets.isNotEmpty() }) return requestEnd()
+        saveAndFinish()
+    }
+
+    /** UNDO in the bar shown here (no rest was started for the set). */
+    fun undo(setId: String) {
+        viewModelScope.launch { setUndo.undo(setId) }
+    }
+
+    fun undoTimedOut(setId: String) = setUndo.expire(setId)
 
     /** "Pull-ups, set 2 of 2", for the rest notification and the rest screen. */
     private fun nextLabel(w: ActiveWorkout, position: Int, setIndex: Int): String {
@@ -227,6 +301,7 @@ class WorkoutViewModel @Inject constructor(
         if (ending) return
         writes.launch(viewModelScope) {
             ending = true
+            setUndo.clear()
             restTimer.cancel()
             workoutRepository.discardSession(w.session.id)
             eventChannel.send(WorkoutEvent.Exit)
@@ -237,6 +312,7 @@ class WorkoutViewModel @Inject constructor(
     private suspend fun finish(sessionId: String) {
         if (ending) return
         ending = true
+        setUndo.clear()
         restTimer.cancel()
         workoutRepository.finishSession(sessionId)
         eventChannel.send(WorkoutEvent.Finished(sessionId))

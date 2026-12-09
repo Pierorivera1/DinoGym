@@ -2,13 +2,30 @@ package io.github.pierorivera1.dinogym.ui.workout
 
 import io.github.pierorivera1.dinogym.timer.RestCountdown
 
-/** Where the workout goes after a set is logged or an exercise is skipped. */
-data class NextMove(
-    /** The exercise position to be on next. */
-    val position: Int,
-    /** True when that position is past the last exercise: the workout is finished. */
-    val finishes: Boolean,
+/** How far one exercise of the workout is, for the moves between exercises and the exercise list. */
+data class ExerciseProgress(
+    /** Sets logged for it in this workout. */
+    val logged: Int,
+    /** The routine's number of sets. */
+    val target: Int,
+    /** A show-only exercise (jump rope): never logged, so it is done once the workout passed it. */
+    val showOnly: Boolean = false,
 )
+
+/** Where an exercise stands in the exercise list (decision 131). */
+enum class ExerciseStatus {
+    /** Every set is logged (a show-only exercise: the workout passed it). */
+    DONE,
+
+    /** The exercise the workout is on. */
+    CURRENT,
+
+    /** Passed with fewer sets than its target: before the current one, or before one with sets logged. */
+    SKIPPED,
+
+    /** Not reached yet. */
+    UPCOMING,
+}
 
 /**
  * The small decisions of the workout flow, kept free of Android so they are unit-tested.
@@ -22,17 +39,74 @@ object WorkoutRules {
     val MINUTE_STEPS: List<Int> = (0..9).toList()
 
     /**
-     * After logging a set. [setsDone] counts the set just logged. Once the exercise has its
-     * [targetSets], the workout moves to the next exercise; after the last one it finishes.
+     * Where each exercise stands when the workout is on [position] ([progress].size when it is
+     * past the last one). An exercise counts as passed when it is before [position], has sets
+     * logged, or is before an exercise with sets logged, so jumping back through the list keeps
+     * a skip visible.
      */
-    fun afterLog(setsDone: Int, targetSets: Int, position: Int, exerciseCount: Int): NextMove {
-        val next = if (setsDone >= targetSets) position + 1 else position
-        return NextMove(next, finishes = next >= exerciseCount)
+    fun statuses(position: Int, progress: List<ExerciseProgress>): List<ExerciseStatus> {
+        val lastWithSets = progress.indexOfLast { it.logged > 0 }
+        return progress.mapIndexed { i, p ->
+            val passed = i < position || i <= lastWithSets
+            when {
+                i == position -> ExerciseStatus.CURRENT
+                p.isComplete(passed) -> ExerciseStatus.DONE
+                passed -> ExerciseStatus.SKIPPED
+                else -> ExerciseStatus.UPCOMING
+            }
+        }
     }
 
-    /** SKIP, or DONE on a show-only exercise: go to the next exercise, or finish after the last. */
-    fun moveOn(position: Int, exerciseCount: Int): NextMove =
-        NextMove(position + 1, finishes = position + 1 >= exerciseCount)
+    /** All sets logged; a show-only exercise is complete once it was [passed]. */
+    private fun ExerciseProgress.isComplete(passed: Boolean): Boolean =
+        if (showOnly) passed else logged >= target
+
+    /** True when the exercise at [position] has all its sets: the screen shows "ALL n SETS DONE". */
+    fun isComplete(position: Int, progress: List<ExerciseProgress>): Boolean {
+        val p = progress.getOrNull(position) ?: return false
+        return !p.showOnly && p.logged >= p.target
+    }
+
+    /** The first exercise after [position] that is not done, or null when every later one is. */
+    fun nextUnfinished(position: Int, progress: List<ExerciseProgress>): Int? {
+        val statuses = statuses(position, progress)
+        return ((position + 1) until progress.size).firstOrNull { statuses[it] != ExerciseStatus.DONE }
+    }
+
+    /**
+     * After logging a set at [position]; [progress] already counts it. When that set completes
+     * the exercise's target, the workout moves to the next exercise that is not done (the next
+     * one, in a workout done in order). Otherwise, or when no later exercise is left, it stays:
+     * after the last exercise the screen shows "ALL n SETS DONE" and FINISH WORKOUT instead of
+     * finishing by itself (decision 131, which replaces the auto-finish of decision 43).
+     * A set past the target (ONE MORE SET) stays on the exercise too.
+     */
+    fun afterLog(position: Int, progress: List<ExerciseProgress>): Int {
+        val p = progress.getOrNull(position) ?: return position
+        if (p.logged != p.target) return position
+        return nextUnfinished(position, progress) ?: position
+    }
+
+    /**
+     * SKIP, DONE on a show-only exercise, or NEXT EXERCISE: the next exercise that is not done,
+     * or past the last one ([progress].size), where the screen offers FINISH WORKOUT.
+     */
+    fun moveOn(position: Int, progress: List<ExerciseProgress>): Int =
+        nextUnfinished(position, progress) ?: progress.size
+
+    /**
+     * Whether a rest starts after a set logged at [position] that moved the workout to [next]:
+     * yes when there is a set to rest for (another exercise, or more sets of this one), no when
+     * the workout stays on a complete exercise ("ALL n SETS DONE").
+     */
+    fun restsAfterLog(position: Int, next: Int, progress: List<ExerciseProgress>): Boolean =
+        next != position || !isComplete(position, progress)
+
+    /**
+     * UNDO of a set logged as set [setIndex] of an exercise with [targetSets]: the card shows
+     * that set again, and a set past the target (ONE MORE SET) needs the extra card back.
+     */
+    fun undoNeedsExtraCard(setIndex: Int, targetSets: Int): Boolean = setIndex > targetSets
 
     /**
      * The set the rest follows, for "set 1 of pull-ups done": the last set of the exercise

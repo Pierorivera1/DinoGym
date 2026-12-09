@@ -57,6 +57,13 @@ fun WorkoutEntry(
             onDeleteSet = viewModel::deleteSet,
             onSaveAndFinish = viewModel::saveAndFinish,
             onDiscard = viewModel::discard,
+            onOpenExerciseList = viewModel::openExerciseList,
+            onGoTo = viewModel::goTo,
+            onOneMoreSet = viewModel::oneMoreSet,
+            onNextExercise = viewModel::moveOn,
+            onFinishWorkout = viewModel::finishWorkout,
+            onUndo = viewModel::undo,
+            onUndoTimeout = viewModel::undoTimedOut,
         ),
     )
 }
