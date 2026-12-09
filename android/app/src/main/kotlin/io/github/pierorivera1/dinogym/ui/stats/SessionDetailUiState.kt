@@ -3,6 +3,9 @@ package io.github.pierorivera1.dinogym.ui.stats
 import io.github.pierorivera1.dinogym.data.repository.SessionDetail
 import io.github.pierorivera1.dinogym.domain.model.ExerciseIcon
 import io.github.pierorivera1.dinogym.domain.model.ExerciseKind
+import io.github.pierorivera1.dinogym.domain.model.ProgramType
+import io.github.pierorivera1.dinogym.domain.rules.WeightField
+import io.github.pierorivera1.dinogym.ui.workout.WEIGHT_STEP_KG
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -34,6 +37,8 @@ data class SessionExercise(
     /** Set 1 set a new best in this session: the chip gets a ▲ and the card says so. */
     val isNewBest: Boolean,
     val sets: List<SetChip>,
+    /** The exercise shows the weight field ([WeightField]): its sets can get a weight in the editor. */
+    val showsWeight: Boolean = false,
 )
 
 /** One set chip: `SET n` over the reps. */
@@ -41,7 +46,10 @@ data class SetChip(val setId: String, val setIndex: Int, val reps: Int, val weig
 
 /**
  * The set being changed. [reps] and [weightKg] are what the stepper shows, ahead of the
- * database. [weightKg] is null when the set was logged without weight: no KG stepper.
+ * database. [weightKg] is null while the set has no weight. The KG stepper shows when the set
+ * has a weight or the exercise shows the weight field ([showsWeight]), starting at 0 for a
+ * set logged without one; [loggedWeightKg] is the weight when the editor opened, so going
+ * back to 0 keeps such a set without weight (decision 128).
  */
 data class EditingSet(
     val setId: String,
@@ -51,7 +59,18 @@ data class EditingSet(
     val setCount: Int,
     val reps: Int,
     val weightKg: Double?,
-)
+    val showsWeight: Boolean = weightKg != null,
+    val loggedWeightKg: Double? = weightKg,
+) {
+    val hasWeightStepper: Boolean get() = showsWeight || weightKg != null
+
+    /** − / + on the KG stepper, [steps] plates of [WEIGHT_STEP_KG]; never below 0. */
+    fun stepWeight(steps: Int): EditingSet {
+        if (!hasWeightStepper) return this
+        val kg = ((weightKg ?: 0.0) + steps * WEIGHT_STEP_KG).coerceAtLeast(0.0)
+        return copy(weightKg = WeightField.edited(loggedWeightKg, kg))
+    }
+}
 
 /** Builds [SessionDetailUiState]. A plain function, so it is unit-tested. */
 object SessionDetailMapper {
@@ -59,6 +78,7 @@ object SessionDetailMapper {
     fun map(detail: SessionDetail?, newBests: Set<String>, zone: ZoneId): SessionDetailUiState {
         if (detail == null) return SessionDetailUiState(isLoading = false, isMissing = true)
         val session = detail.session
+        val programType = detail.programType ?: ProgramType.CALISTHENICS
         return SessionDetailUiState(
             isLoading = false,
             routineName = detail.routineName,
@@ -73,6 +93,7 @@ object SessionDetailMapper {
                     template = exercise.template.takeIf { exercise.kind == ExerciseKind.TEMPLATE && !it.isNullOrBlank() },
                     isNewBest = exercise.id in newBests,
                     sets = sets.map { SetChip(it.id, it.setIndex, it.reps, it.weightKg) },
+                    showsWeight = WeightField.isShown(programType, exercise.weightEnabled),
                 )
             },
         )

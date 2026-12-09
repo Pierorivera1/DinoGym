@@ -9,6 +9,7 @@ import io.github.pierorivera1.dinogym.data.local.SessionDao
 import io.github.pierorivera1.dinogym.data.local.SessionListRow
 import io.github.pierorivera1.dinogym.data.local.toDomain
 import io.github.pierorivera1.dinogym.domain.model.Exercise
+import io.github.pierorivera1.dinogym.domain.model.ProgramType
 import io.github.pierorivera1.dinogym.domain.model.Session
 import io.github.pierorivera1.dinogym.domain.model.SetEntry
 import io.github.pierorivera1.dinogym.domain.model.SetOneResult
@@ -43,6 +44,8 @@ data class SessionDetail(
     val session: Session,
     val routineName: String,
     val exercises: List<ExerciseSets>,
+    /** The session's program type, for whether the KG stepper shows; null if the program is gone. */
+    val programType: ProgramType? = null,
 )
 
 /** Set 1 of one exercise in a session against the previous session of the same routine. */
@@ -102,7 +105,8 @@ class HistoryRepository @Inject constructor(
                     sessionDao.observeSets(sessionId),
                     routineDao.observeItems(session.routineId),
                     exerciseDao.observeAll(),
-                ) { sets, items, exercises ->
+                    programDao.observeById(session.programId),
+                ) { sets, items, exercises, program ->
                     val order = items.associate { it.exerciseId to it.position }
                     val byId = exercises.associateBy { it.id }
                     SessionDetail(
@@ -115,6 +119,7 @@ class HistoryRepository @Inject constructor(
                             .mapNotNull { (exerciseId, exerciseSets) ->
                                 byId[exerciseId]?.let { ExerciseSets(it.toDomain(), exerciseSets.sortedBy { s -> s.setIndex }) }
                             },
+                        programType = program?.toDomain()?.type,
                     )
                 }
             }

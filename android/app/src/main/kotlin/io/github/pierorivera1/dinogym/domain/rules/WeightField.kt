@@ -10,4 +10,12 @@ import io.github.pierorivera1.dinogym.domain.model.ProgramType
 object WeightField {
     fun isShown(programType: ProgramType, exerciseWeightEnabled: Boolean): Boolean =
         programType == ProgramType.GYM || exerciseWeightEnabled
+
+    /**
+     * The weight to save after correcting a logged set with the KG stepper (decision 128).
+     * A set logged without weight ([logged] null) stays without weight while the stepper is
+     * at 0, so a bodyweight set never becomes "0 kg"; any other value is saved as it is.
+     */
+    fun edited(logged: Double?, stepper: Double): Double? =
+        if (logged == null && stepper == 0.0) null else stepper
 }

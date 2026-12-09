@@ -1,9 +1,12 @@
 package io.github.pierorivera1.dinogym.data
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.pierorivera1.dinogym.data.repository.ActiveWorkout
 import io.github.pierorivera1.dinogym.data.repository.ProgramWithCycle
 import io.github.pierorivera1.dinogym.domain.model.SetValues
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -174,5 +177,38 @@ class WorkoutRepositoryTest {
         t.routines.setRestSeconds(item.id, 200)
         assertEquals(200, t.workouts.observeActiveWorkout().first()!!.exercises.first().routineExercise.restSeconds)
         assertNotNull(t.workouts.observeActiveWorkout().first())
+    }
+
+    /**
+     * History is read once per exercise per session (decision 128), from one collection of the
+     * flow: it is still there after a set is logged and the session row changes, and an
+     * exercise added to the routine mid-workout gets its own.
+     */
+    @Test
+    fun historyStaysAndAnExerciseAddedMidWorkoutGetsItsOwn() = runTest {
+        val dips = dipsId()
+        val pushExercises = t.routines.observeRoutine(pushId).first()!!.items.map { it.exercise.id }.toSet()
+        val other = t.db.exerciseDao().observeAll().first().first { it.id !in pushExercises }.id
+        workout(upperId, other, 7)
+        workout(pushId, dips, 12, 11)
+
+        val id = t.workouts.startSession(program.program.id, pushId)
+        val latest = MutableStateFlow<ActiveWorkout?>(null)
+        backgroundScope.launch { t.workouts.observeActiveWorkout().collect { latest.value = it } }
+        latest.first { it != null }
+
+        t.workouts.logSet(id, dips, 12, null)
+        t.workouts.setCurrentPosition(id, 1)
+        val moved = latest.first { w -> w != null && w.session.currentPosition == 1 && w.exercises.any { it.loggedSets.isNotEmpty() } }!!
+        val pushDips = moved.exercises.first { it.exercise.id == dips }
+        assertEquals(SetValues(11, null), pushDips.preFill(2).values)
+        assertEquals(12, pushDips.previousBest!!.reps)
+
+        t.routines.addExercise(pushId, other, sets = 2, repMin = 6, repMax = 8, restSeconds = 90)
+        val added = latest.first { w -> w?.exercises?.any { it.exercise.id == other } == true }!!
+            .exercises.first { it.exercise.id == other }
+        assertEquals(7, added.previousBest!!.reps)
+        // Last session's sets come from the same routine only: none for Push yet.
+        assertTrue(added.lastSessionSets.isEmpty())
     }
 }
