@@ -7,6 +7,7 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.pierorivera1.dinogym.data.repository.HistoryRepository
+import io.github.pierorivera1.dinogym.data.repository.WeightStepRepository
 import io.github.pierorivera1.dinogym.di.ApplicationScope
 import io.github.pierorivera1.dinogym.domain.model.SetValues
 import kotlinx.coroutines.CoroutineScope
@@ -35,6 +36,7 @@ import java.util.concurrent.ConcurrentHashMap
 class SessionDetailViewModel @AssistedInject constructor(
     @Assisted private val sessionId: String,
     private val historyRepository: HistoryRepository,
+    weightStepRepository: WeightStepRepository,
     @ApplicationScope private val appScope: CoroutineScope,
 ) : ViewModel() {
 
@@ -55,8 +57,9 @@ class SessionDetailViewModel @AssistedInject constructor(
         historyRepository.observeNewBestsBySession().map { it[sessionId].orEmpty() },
         editing,
         confirmingDelete,
-    ) { detail, newBests, editing, confirming ->
-        SessionDetailMapper.map(detail, newBests, ZoneId.systemDefault()).copy(
+        weightStepRepository.observeSteps(),
+    ) { detail, newBests, editing, confirming, steps ->
+        SessionDetailMapper.map(detail, newBests, ZoneId.systemDefault(), steps).copy(
             // A set that was deleted elsewhere closes its stepper.
             editing = editing?.takeIf { e -> detail?.exercises?.any { ex -> ex.sets.any { it.id == e.setId } } == true },
             confirmingDelete = confirming,
@@ -79,6 +82,7 @@ class SessionDetailViewModel @AssistedInject constructor(
             reps = chip.reps,
             weightKg = chip.weightKg,
             showsWeight = exercise.showsWeight,
+            weightStepKg = exercise.weightStepKg,
         )
     }
 
@@ -90,7 +94,7 @@ class SessionDetailViewModel @AssistedInject constructor(
     fun changeReps(delta: Int) = edit { it.copy(reps = (it.reps + delta).coerceAtLeast(0)) }
 
     /**
-     * − / + on the weight, in plate steps, for a set with a weight or an exercise that shows the
+     * − / + on the weight, in the exercise's steps (decision 130), for a set with a weight or an exercise that shows the
      * weight field. A set logged without weight starts at 0 and stays without weight at 0.
      */
     fun changeWeight(steps: Int) = edit { it.stepWeight(steps) }

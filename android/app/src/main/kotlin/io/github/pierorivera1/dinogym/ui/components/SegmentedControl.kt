@@ -27,7 +27,7 @@ import io.github.pierorivera1.dinogym.ui.theme.SteppedShape
 import io.github.pierorivera1.dinogym.ui.theme.steppedBorder
 
 /**
- * 2–4 equal boxes with 4dp gaps, 48dp tall (DESIGN.md "Segmented control"). Unselected
+ * 2–5 equal boxes with 4dp gaps, 48dp tall (DESIGN.md "Segmented control"). Unselected
  * boxes look like secondary buttons; the selected one has a `select` fill, `onSelect` text,
  * an `outline` border and no bands, so it looks pressed in.
  *
@@ -44,7 +44,8 @@ fun SegmentedControl(
     modifier: Modifier = Modifier,
     asTabs: Boolean = false,
 ) {
-    require(options.size in 2..4) { "A segmented control has 2 to 4 options" }
+    // Five only for the weight step choices (decision 130), whose labels are short numbers.
+    require(options.size in 2..5) { "A segmented control has 2 to 5 options" }
     val colors = DinoTheme.colors
     val textStyle = DinoTheme.type.button.copy(fontSize = if (options.size >= 3) 14.sp else 16.sp, lineHeight = 18.sp)
     Row(

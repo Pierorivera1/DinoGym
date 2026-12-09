@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Peso en el entreno (WeightEntry.dc.html, decisión 130). -->
+<resources>
+    <string name="weight_hint">toca el peso para escribirlo, mantén − o + para repetir</string>
+    <string name="cd_type_weight">Peso %1$s kilos, toca para escribir</string>
+    <string name="weight_sheet_title">PESO · SERIE %1$d</string>
+    <string name="weight_step_label">PASO DE − / + (KG)</string>
+    <string name="weight_step_help">Para %1$s en todas las rutinas. Usa 2 para mancuernas de 20, 22, 24.</string>
+    <string name="weight_sheet_done">LISTO</string>
+    <string name="weight_sheet_error">Escribe un peso entre 0 y 500 kg.</string>
+</resources>

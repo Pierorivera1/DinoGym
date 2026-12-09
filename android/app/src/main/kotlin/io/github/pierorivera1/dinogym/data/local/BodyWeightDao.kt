@@ -34,6 +34,10 @@ interface PreferenceDao {
     @Query("SELECT value FROM preference WHERE `key` = :key AND deletedAt IS NULL")
     fun observe(key: String): Flow<String?>
 
+    /** Every live preference whose key matches the GLOB [pattern]: the weight steps pass their key prefix followed by a star. */
+    @Query("SELECT * FROM preference WHERE `key` GLOB :pattern AND deletedAt IS NULL")
+    fun observeMatching(pattern: String): Flow<List<PreferenceEntity>>
+
     /** Sets a value; a cleared row comes back with `deletedAt` null. */
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun put(preference: PreferenceEntity)
