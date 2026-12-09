@@ -39,6 +39,30 @@ interface SyncDao {
     @Query("DELETE FROM sync_pending WHERE tableName = :table AND rowId = :id")
     suspend fun forgetPending(table: String, id: String)
 
+    // Rows the server refused (decision 126): `local_flag` keys `sync_refused/<table>/<id>`, whose
+    // value is the refused seq. No schema change: an edit gives the entry a higher seq, which
+    // ends the refusal without touching the flag.
+
+    @Query("SELECT * FROM local_flag WHERE `key` GLOB 'sync_refused/*'")
+    suspend fun refusedFlags(): List<LocalFlagEntity>
+
+    /** Pending entries still refused at their current seq. */
+    @Query(
+        "SELECT COUNT(*) FROM sync_pending p JOIN local_flag f " +
+            "ON f.`key` = 'sync_refused/' || p.tableName || '/' || p.rowId WHERE p.seq <= CAST(f.value AS INTEGER)",
+    )
+    fun observeRefusedCount(): Flow<Int>
+
+    /** Drops refusals whose entry is gone (pushed after an edit, or replaced by a pull). */
+    @Query(
+        "DELETE FROM local_flag WHERE `key` GLOB 'sync_refused/*' AND `key` NOT IN " +
+            "(SELECT 'sync_refused/' || tableName || '/' || rowId FROM sync_pending)",
+    )
+    suspend fun pruneRefused()
+
+    @Query("DELETE FROM local_flag WHERE `key` GLOB 'sync_refused/*'")
+    suspend fun clearRefused()
+
     @Query("SELECT * FROM program WHERE id IN (SELECT rowId FROM sync_pending WHERE tableName = 'program')")
     suspend fun pendingPrograms(): List<ProgramEntity>
 

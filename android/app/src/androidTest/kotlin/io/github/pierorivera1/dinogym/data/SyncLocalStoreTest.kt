@@ -110,4 +110,36 @@ class SyncLocalStoreTest {
         assertTrue(store.startAccount("u2"))
         assertEquals(setOf("w1"), pendingIds())
     }
+
+    @Test
+    fun refuse_leavesTheRowOut_untilItIsEdited_andCountsIt() = runTest {
+        store.startAccount("u1")
+        t.db.weighInDao().insert(WeighInEntity("w1", 1, 80.0, 1))
+        t.db.weighInDao().insert(WeighInEntity("w2", 1, 81.0, 1))
+
+        store.refuse(store.pendingRows().filter { it.row.ref.id == "w1" })
+
+        assertEquals(setOf("w2"), pendingIds())
+        assertEquals(1, store.state.first().refused)
+        assertEquals("still pending, so still counted", 2, store.state.first().pending)
+
+        t.db.weighInDao().setDeleted("w1", deletedAt = 5, now = 5)
+
+        assertEquals("an edit sends it again", setOf("w1", "w2"), pendingIds())
+        assertEquals(0, store.state.first().refused)
+        store.clearPushed(store.pendingRows())
+        assertTrue(t.db.localFlagDao().get("sync_refused/weigh_in/w1") == null)
+    }
+
+    @Test
+    fun startAccount_forAnotherAccount_triesRefusedRowsAgain() = runTest {
+        store.startAccount("u1")
+        t.db.weighInDao().insert(WeighInEntity("w1", 1, 80.0, 1))
+        store.refuse(store.pendingRows())
+        assertTrue(pendingIds().isEmpty())
+
+        store.startAccount("u2")
+
+        assertEquals(setOf("w1"), pendingIds())
+    }
 }

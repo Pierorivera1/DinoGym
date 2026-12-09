@@ -228,6 +228,13 @@ class AccountViewModelTest {
     }
 
     @Test
+    fun refusedRows_showSyncFailed_withTheirCount() = runTest {
+        sync.state.value = SyncSnapshot(LocalSyncState(pending = 3, lastSyncedAt = 0, refused = 1))
+
+        assertEquals(SyncRowState.Refused(refused = 1), signedIn().sync)
+    }
+
+    @Test
     fun onlineWithChangesNotSentYet_isWaiting() = runTest {
         sync.state.value = SyncSnapshot(LocalSyncState(pending = 2, lastSyncedAt = 0))
 

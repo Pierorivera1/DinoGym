@@ -157,6 +157,7 @@ private fun ColumnScope.SignedInCard(state: AccountUiState.SignedIn, actions: Se
             when (state.sync) {
                 is SyncRowState.Offline -> R.string.account_offline_note
                 is SyncRowState.Failed -> R.string.account_failed_note
+                is SyncRowState.Refused -> R.string.account_refused_note
                 else -> R.string.account_signed_in_note
             },
         ),
@@ -184,10 +185,15 @@ private fun SyncRow(sync: SyncRowState) {
         is SyncRowState.Offline -> Triple(R.drawable.ic_px_wait, stringResource(R.string.sync_offline), waiting)
         is SyncRowState.Waiting -> Triple(R.drawable.ic_px_wait, stringResource(R.string.sync_waiting), waiting)
         is SyncRowState.Failed -> Triple(R.drawable.ic_px_wait, stringResource(R.string.sync_failed), waiting)
+        is SyncRowState.Refused -> Triple(
+            R.drawable.ic_px_wait,
+            stringResource(R.string.sync_failed),
+            pluralStringResource(R.plurals.sync_changes_refused, sync.refused, sync.refused),
+        )
     }
     val accent = when (sync) {
         is SyncRowState.Synced -> colors.success
-        is SyncRowState.Failed -> colors.danger
+        is SyncRowState.Failed, is SyncRowState.Refused -> colors.danger
         else -> colors.outline
     }
     Row(

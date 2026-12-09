@@ -38,9 +38,10 @@ class SyncEngineTest {
         listOf(program(), routine(), exercise()).forEach { rows[it.ref] = it }
     }
     private val sessionStore = FakeSessionStore(storedSession())
+    private val reporter = FakeErrorReporter()
 
     private fun engine(server: FakeServer) =
-        SyncEngine(server.api.sync, SessionManager(sessionStore, server.api.auth, clock), local, clock)
+        SyncEngine(server.api.sync, SessionManager(sessionStore, server.api.auth, clock), local, clock, reporter)
 
     // Wire helpers
 
@@ -188,6 +189,7 @@ class SyncEngineTest {
         assertEquals(SyncOutcome.Failed("unauthorized"), outcome)
         assertEquals(1, server.requestsTo("/auth/refresh").size)
         assertEquals(2, server.requestsTo("/sync/push").size)
+        assertTrue("no pull without a session", server.requestsTo("/sync/pull").isEmpty())
         assertFalse(local.pending.isEmpty())
         assertEquals("unauthorized", local.lastFailure)
     }
@@ -201,20 +203,93 @@ class SyncEngineTest {
 
         assertEquals(SyncOutcome.RetryLater, outcome)
         assertEquals(1, local.pending.size)
-        assertTrue(server.requestsTo("/sync/pull").isEmpty())
+        assertEquals("the pull is still tried", 1, server.requestsTo("/sync/pull").size)
         assertNotNull(local.lastFailure)
     }
 
     @Test
-    fun aBadRequest_isReported_andNotRetried() = runTest {
-        local.write(weighIn())
-        val server = FakeServer { json("""{"code":"bad_request","message":"x"}""", HttpStatusCode.BadRequest) }
+    fun aFailedPush_stillPulls_andReportsThePushFailure() = runTest {
+        local.write(weighIn("w1"))
+        val server = FakeServer { request ->
+            if (request.path == "/sync/push") {
+                json("""{"code":"internal","message":"x"}""", HttpStatusCode.InternalServerError)
+            } else {
+                page(listOf(weighIn("w9")), cursor = 4)
+            }
+        }
 
         val outcome = engine(server).sync()
 
-        assertEquals(SyncOutcome.Failed("push_400"), outcome)
-        assertEquals(1, server.requestsTo("/sync/push").size)
-        assertTrue(server.requestsTo("/sync/pull").isEmpty())
+        assertEquals(SyncOutcome.RetryLater, outcome)
+        assertTrue("another device's row arrived", local.rows.containsKey(RowRef(SyncTable.WEIGH_IN, "w9")))
+        assertEquals(4L, local.cursorValue)
+        assertEquals(setOf(RowRef(SyncTable.WEIGH_IN, "w1")), local.pending.keys)
+        assertEquals("server", local.lastFailure)
+    }
+
+    @Test
+    fun aBadRequest_isBisected_andOnlyTheBadRowIsRefused() = runTest {
+        repeat(4) { local.write(weighIn("w$it")) }
+        val bad = RowRef(SyncTable.WEIGH_IN, "w2")
+        val server = FakeServer { request ->
+            when {
+                request.path != "/sync/push" -> page()
+                request.pushed().toRows().any { it.ref == bad } ->
+                    json("""{"code":"bad_request","message":"x"}""", HttpStatusCode.BadRequest)
+                else -> answerPush(request)
+            }
+        }
+
+        val outcome = engine(server).sync()
+
+        assertEquals(SyncOutcome.Synced(moreWaiting = false), outcome)
+        assertEquals(listOf(4, 2, 2, 1, 1), server.requestsTo("/sync/push").map { it.pushed().size() })
+        assertEquals("the refused row stays on the phone", setOf(bad), local.pending.keys)
+        assertEquals(setOf(bad), local.refused.keys)
+        assertEquals(1, local.state.first().refused)
+        assertEquals(1, server.requestsTo("/sync/pull").size)
+        val report = reporter.reports.single().message!!
+        assertTrue(report, report.contains("weigh_in"))
+        assertFalse("no row ids in the report", report.contains("w2"))
+    }
+
+    @Test
+    fun aRefusedRow_isNotRetried_untilItChanges() = runTest {
+        local.write(weighIn("w1"))
+        var refuse = true
+        val server = FakeServer { request ->
+            when {
+                request.path != "/sync/push" -> page()
+                refuse -> json("""{"code":"bad_request","message":"x"}""", HttpStatusCode.BadRequest)
+                else -> answerPush(request)
+            }
+        }
+        val engine = engine(server)
+        engine.sync()
+
+        assertEquals(SyncOutcome.Synced(moreWaiting = false), engine.sync())
+        assertEquals("the second run does not send it", 1, server.requestsTo("/sync/push").size)
+        assertEquals(2, server.requestsTo("/sync/pull").size)
+
+        refuse = false
+        local.write(weighIn("w1", updatedAt = 2))
+        engine.sync()
+
+        assertEquals("an edit sends it again", 2, server.requestsTo("/sync/push").size)
+        assertTrue(local.pending.isEmpty())
+        assertEquals(0, local.state.first().refused)
+    }
+
+    @Test
+    fun anUnexpectedError_isReported_withoutItsMessage() = runTest {
+        val server = FakeServer { json("""{"secret":"row contents"""") }
+
+        val outcome = engine(server).sync()
+
+        assertEquals(SyncOutcome.Failed("unexpected"), outcome)
+        val report = reporter.reports.single()
+        assertFalse(report.message!!, report.message!!.contains("row contents"))
+        assertTrue("the stack trace is kept", report.stackTrace.isNotEmpty())
     }
 
     @Test
@@ -225,6 +300,7 @@ class SyncEngineTest {
         val outcome = engine(server).sync()
 
         assertEquals(SyncOutcome.Offline, outcome)
+        assertEquals("no pull after an offline push", 1, server.requests.size)
         assertEquals(1, local.pending.size)
         assertNull("offline is not an error", local.lastFailure)
     }
