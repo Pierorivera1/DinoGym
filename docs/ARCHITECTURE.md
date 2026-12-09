@@ -54,7 +54,8 @@ Every table uses a text UUID primary key plus `updatedAt` and a nullable `delete
 
 - `local_flag` is one extra, local-only table (key, value). It records that the first-run seed has run (decision 40) and, since task 21, the sync cursor, the account the phone last synced with, the last sync result and rows the server refused (decision 126). It is never synced.
 - `sync_pending` (seq, tableName, rowId) and `sync_inbox` (tableName, rowId, json) are local-only sync tables (database version 3, decisions 88–89). Triggers on the nine synced tables fill `sync_pending`.
-- A workout in progress is a `session` with no `endedAt`. Sets are written as they are logged, so a workout survives the app being killed, as in version 1.
+- A workout in progress is a `session` with no `endedAt`. Sets are written as they are logged, so a workout survives the app being killed, as in version 1. The values typed for the set not logged yet (steppers and note) are kept in the ViewModel's `SavedStateHandle`, so they also come back after Android kills the app in the background (decision 128).
+- The workout flow reads each exercise's history (last session's sets, earlier set 1s) once per session, since both only count sessions that started before it; a past session edited in Stats during a workout shows from the next workout (decision 128).
 - Completing, skipping or marking a rest day done moves `program.currentStep` on (decision 29).
 - Progress is not stored. It is a query over set 1 of each finished session, keeping the days set 1 beat the previous best (decision 28).
 - The owner's program (WISHLIST.md) is inserted on first run.

@@ -9,7 +9,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.pierorivera1.dinogym.data.repository.HistoryRepository
 import io.github.pierorivera1.dinogym.di.ApplicationScope
 import io.github.pierorivera1.dinogym.domain.model.SetValues
-import io.github.pierorivera1.dinogym.ui.workout.WEIGHT_STEP_KG
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -72,7 +71,15 @@ class SessionDetailViewModel @AssistedInject constructor(
         }
         val exercise = state.value.exercises.firstOrNull { ex -> ex.sets.any { it.setId == setId } } ?: return
         val chip = exercise.sets.first { it.setId == setId }
-        editing.value = EditingSet(setId, exercise.exerciseId, chip.setIndex, exercise.sets.size, chip.reps, chip.weightKg)
+        editing.value = EditingSet(
+            setId = setId,
+            exerciseId = exercise.exerciseId,
+            setIndex = chip.setIndex,
+            setCount = exercise.sets.size,
+            reps = chip.reps,
+            weightKg = chip.weightKg,
+            showsWeight = exercise.showsWeight,
+        )
     }
 
     fun closeEditor() {
@@ -82,10 +89,11 @@ class SessionDetailViewModel @AssistedInject constructor(
     /** − / + on the reps. Never below 0, like the workout. */
     fun changeReps(delta: Int) = edit { it.copy(reps = (it.reps + delta).coerceAtLeast(0)) }
 
-    /** − / + on the weight, in plate steps. Only for a set logged with weight. */
-    fun changeWeight(steps: Int) = edit { e ->
-        e.weightKg?.let { e.copy(weightKg = (it + steps * WEIGHT_STEP_KG).coerceAtLeast(0.0)) } ?: e
-    }
+    /**
+     * − / + on the weight, in plate steps, for a set with a weight or an exercise that shows the
+     * weight field. A set logged without weight starts at 0 and stays without weight at 0.
+     */
+    fun changeWeight(steps: Int) = edit { it.stepWeight(steps) }
 
     fun askDelete() {
         editing.value = null

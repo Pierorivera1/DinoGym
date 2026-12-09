@@ -24,6 +24,8 @@ import io.github.pierorivera1.dinogym.domain.rules.WeightField
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -85,10 +87,15 @@ class WorkoutRepository @Inject constructor(
 ) {
 
     /** The workout in progress, or null when there is none. */
-    fun observeActiveWorkout(): Flow<ActiveWorkout?> =
-        sessionDao.observeInProgress().flatMapLatest { session ->
-            if (session == null) flowOf(null) else observeWorkout(session)
-        }
+    fun observeActiveWorkout(): Flow<ActiveWorkout?> = flow {
+        // One cache per collection; the session row re-emits on every move between exercises.
+        val history = HistoryCache()
+        emitAll(
+            sessionDao.observeInProgress().flatMapLatest { session ->
+                if (session == null) flowOf(null) else observeWorkout(session, history)
+            },
+        )
+    }
 
     /**
      * Only the session in progress, without its exercises: a light read for Home and for
@@ -97,36 +104,68 @@ class WorkoutRepository @Inject constructor(
     fun observeInProgressSession(): Flow<Session?> =
         sessionDao.observeInProgress().map { it?.toDomain() }
 
-    private fun observeWorkout(session: SessionEntity): Flow<ActiveWorkout?> = combine(
-        routineDao.observeById(session.routineId),
-        routineDao.observeItems(session.routineId),
-        exerciseDao.observeAll(),
-        sessionDao.observeSets(session.id),
-        programDao.observeById(session.programId),
-    ) { routine, items, exercises, sets, program ->
-        // The routine may have been deleted mid-workout; history keeps its name.
-        val routineName = routine?.name ?: sessionDao.getRoutineName(session.routineId) ?: ""
-        val exerciseById = exercises.associateBy { it.id }
-        val setsByExercise = sets.map { it.toDomain() }.groupBy { it.exerciseId }
-        ActiveWorkout(
-            session = session.toDomain(),
-            routine = Routine(session.routineId, routineName),
-            programType = program?.toDomain()?.type ?: ProgramType.CALISTHENICS,
-            exercises = items.mapNotNull { item ->
-                val exercise = exerciseById[item.exerciseId] ?: return@mapNotNull null
-                WorkoutExercise(
-                    routineExercise = item.toDomain(),
-                    exercise = exercise.toDomain(),
-                    loggedSets = setsByExercise[item.exerciseId].orEmpty().sortedBy { it.setIndex },
+    /** The workout, rebuilt on every change to its sets, routine, exercises or program. */
+    private fun observeWorkout(session: SessionEntity, history: HistoryCache): Flow<ActiveWorkout?> =
+        combine(
+            routineDao.observeById(session.routineId),
+            routineDao.observeItems(session.routineId),
+            exerciseDao.observeAll(),
+            sessionDao.observeSets(session.id),
+            programDao.observeById(session.programId),
+        ) { routine, items, exercises, sets, program ->
+            // The routine may have been deleted mid-workout; history keeps its name.
+            val routineName = routine?.name ?: sessionDao.getRoutineName(session.routineId) ?: ""
+            val exerciseById = exercises.associateBy { it.id }
+            val setsByExercise = sets.map { it.toDomain() }.groupBy { it.exerciseId }
+            ActiveWorkout(
+                session = session.toDomain(),
+                routine = Routine(session.routineId, routineName),
+                programType = program?.toDomain()?.type ?: ProgramType.CALISTHENICS,
+                exercises = items.mapNotNull { item ->
+                    val exercise = exerciseById[item.exerciseId] ?: return@mapNotNull null
+                    val past = history.get(session, item.exerciseId)
+                    WorkoutExercise(
+                        routineExercise = item.toDomain(),
+                        exercise = exercise.toDomain(),
+                        loggedSets = setsByExercise[item.exerciseId].orEmpty().sortedBy { it.setIndex },
+                        lastSessionSets = past.lastSessionSets,
+                        setOneHistory = past.setOneHistory,
+                    )
+                },
+            )
+        }
+
+    /** An exercise's history before the session in progress. */
+    private class ExerciseHistory(val lastSessionSets: List<SetEntry>, val setOneHistory: List<SetOneResult>)
+
+    /**
+     * The history of the workout's exercises (last session's sets, earlier set 1s), read once
+     * per exercise per session (decision 128). Both queries only count sessions that started
+     * before this one, so they cannot change while it runs; only an exercise added to the
+     * routine mid-workout costs a new read. Not thread-safe: one per collection, used by one
+     * inner flow at a time (flatMapLatest cancels and joins the previous one first).
+     * Limit: a past session edited in Stats during the workout shows from the next workout.
+     */
+    private inner class HistoryCache {
+        private var sessionId: String? = null
+        private val byExercise = HashMap<String, ExerciseHistory>()
+
+        suspend fun get(session: SessionEntity, exerciseId: String): ExerciseHistory {
+            if (session.id != sessionId) {
+                byExercise.clear()
+                sessionId = session.id
+            }
+            return byExercise.getOrPut(exerciseId) {
+                ExerciseHistory(
                     lastSessionSets = sessionDao
-                        .lastSessionSets(session.routineId, item.exerciseId, before = session.startedAt)
+                        .lastSessionSets(session.routineId, exerciseId, before = session.startedAt)
                         .map { it.toDomain() },
                     setOneHistory = sessionDao
-                        .setOneHistory(item.exerciseId, before = session.startedAt)
+                        .setOneHistory(exerciseId, before = session.startedAt)
                         .map { it.toDomain() },
                 )
-            },
-        )
+            }
+        }
     }
 
     /**

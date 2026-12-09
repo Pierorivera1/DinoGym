@@ -86,6 +86,8 @@ class HistoryAndProgramTest {
         val detail = t.history.observeSessionDetail(id).first()!!
         assertEquals(1, detail.exercises.size)
         assertEquals(listOf(1, 2), detail.exercises[0].sets.map { it.setIndex })
+        // The KG stepper in Stats follows the session's program type (decision 128).
+        assertEquals(program.program.type, detail.programType)
         assertEquals(id, t.history.observeLastFinishedSession().first()!!.session.id)
     }
 

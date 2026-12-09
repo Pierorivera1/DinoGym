@@ -269,7 +269,8 @@ private fun SetChipBox(setIndex: Int, reps: Int, best: Boolean, selected: Boolea
 
 /**
  * The stepper under a card (selected-state colours, hard shadow, cursor): `SET 2 OF 2` with
- * − reps +, and a KG row when the set was logged with weight. Each tap is saved.
+ * − reps +, and a KG row when the set has a weight or the exercise shows the weight field.
+ * Each tap is saved.
  */
 @Composable
 private fun SetEditor(editing: EditingSet, actions: SessionDetailActions) {
@@ -303,10 +304,9 @@ private fun SetEditor(editing: EditingSet, actions: SessionDetailActions) {
                 maxLines = 1,
             )
         }
-        val weight = editing.weightKg
-        if (weight != null) {
+        if (editing.hasWeightStepper) {
             StepperRow(
-                value = WorkoutFormat.kg(weight, locale),
+                value = WorkoutFormat.kg(editing.weightKg ?: 0.0, locale),
                 valueWidth = 72.dp,
                 valueSize = 26.sp,
                 onDecrease = { actions.onChangeWeight(-1) },

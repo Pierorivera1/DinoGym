@@ -72,8 +72,19 @@ sealed interface WorkoutSheet {
     /** The note for the set being logged. */
     data class Note(val text: String) : WorkoutSheet
 
-    /** Correct or delete a logged set. */
-    data class EditSet(val setId: String, val setIndex: Int, val reps: Int, val weightKg: Double?) : WorkoutSheet
+    /**
+     * Correct or delete a logged set. The KG stepper shows when the set has a weight or the
+     * exercise shows the weight field ([showsWeight]), so a set logged without one can get one.
+     */
+    data class EditSet(
+        val setId: String,
+        val setIndex: Int,
+        val reps: Int,
+        val weightKg: Double?,
+        val showsWeight: Boolean = weightKg != null,
+    ) : WorkoutSheet {
+        val hasWeightStepper: Boolean get() = showsWeight || weightKg != null
+    }
 
     /** The ✕: save and finish, discard, or keep going. */
     data object End : WorkoutSheet

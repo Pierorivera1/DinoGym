@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.pierorivera1.dinogym.R
+import io.github.pierorivera1.dinogym.domain.rules.WeightField
 import io.github.pierorivera1.dinogym.ui.components.PickerWheel
 import io.github.pierorivera1.dinogym.ui.components.PrimaryButton
 import io.github.pierorivera1.dinogym.ui.components.RaisedBox
@@ -135,7 +136,7 @@ fun EditSetSheet(sheet: WorkoutSheet.EditSet, onSave: (Int, Double?) -> Unit, on
             increaseDescription = stringResource(R.string.cd_one_more_rep),
             modifier = Modifier.fillMaxWidth(),
         )
-        if (sheet.weightKg != null) {
+        if (sheet.hasWeightStepper) {
             Stepper(
                 label = stringResource(R.string.label_kg),
                 value = weight.toInt(),
@@ -151,7 +152,7 @@ fun EditSetSheet(sheet: WorkoutSheet.EditSet, onSave: (Int, Double?) -> Unit, on
             DangerTextButton(stringResource(R.string.action_delete), onDelete, Modifier.weight(1f))
             PrimaryButton(
                 stringResource(R.string.action_save),
-                { onSave(reps, sheet.weightKg?.let { weight }) },
+                { onSave(reps, if (sheet.hasWeightStepper) WeightField.edited(sheet.weightKg, weight) else null) },
                 Modifier.weight(2f),
             )
         }
