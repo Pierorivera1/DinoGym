@@ -53,6 +53,9 @@ data class RestActions(
     val onSaveAndFinish: () -> Unit,
     val onDiscard: () -> Unit,
     val onCloseEnd: () -> Unit,
+    /** UNDO after LOG SET (decision 131), with the set's id. */
+    val onUndo: (String) -> Unit = {},
+    val onUndoTimeout: (String) -> Unit = {},
 ) {
     companion object {
         /** Does nothing: for previews and screenshot tests. */
@@ -127,6 +130,11 @@ fun RestScreen(state: RestUiState, actions: RestActions, modifier: Modifier = Mo
                 }
             }
             Spacer(Modifier.height(gapBelow))
+            // UNDO after LOG SET, above SKIP REST (mock `WorkoutFixes.dc.html`).
+            state.undo?.let { set ->
+                LoggedSetUndoBar(set, onUndo = { actions.onUndo(set.setId) }, onTimeout = { actions.onUndoTimeout(set.setId) })
+                Spacer(Modifier.height(16.dp))
+            }
             PrimaryButton(
                 stringResource(R.string.action_skip_rest),
                 actions.onSkip,

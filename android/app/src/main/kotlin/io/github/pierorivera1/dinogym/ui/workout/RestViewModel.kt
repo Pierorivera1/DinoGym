@@ -39,16 +39,29 @@ data class RestUiState(
     val doneExerciseName: String? = null,
     val loggedSetCount: Int = 0,
     val showEndSheet: Boolean = false,
+    /** The set UNDO is offered for (decision 131). */
+    val undo: LoggedSet? = null,
 )
 
 /** Builds [RestUiState]. A plain function, so it is unit-tested. */
 object RestStateMapper {
-    /** [ending] is true while the workout is being saved or discarded from this screen. */
-    fun map(rest: RestTimerState?, workout: ActiveWorkout?, nowMillis: Long, showEndSheet: Boolean, ending: Boolean): RestUiState {
+    /**
+     * [ending] is true while the workout is being saved or discarded from this screen.
+     * [lastLogged] is the set LOG SET wrote last; it names the set the rest follows even when
+     * the workout moved on to an exercise that is not the next one (decision 131). Without it
+     * (after the app was killed) the set is guessed from the position, as before.
+     */
+    fun map(
+        rest: RestTimerState?,
+        workout: ActiveWorkout?,
+        nowMillis: Long,
+        showEndSheet: Boolean,
+        ending: Boolean,
+        lastLogged: LoggedSet? = null,
+        undo: LoggedSet? = null,
+    ): RestUiState {
         val remaining = rest?.let { RestCountdown.remainingSeconds(it.endsAtMillis, nowMillis) } ?: 0
-        val done = workout?.let { w ->
-            WorkoutRules.lastDoneSet(w.session.currentPosition, w.exercises.map { it.loggedSets.size })
-        }
+        val done = workout?.let { w -> doneSet(w, lastLogged) }
         return RestUiState(
             isLoading = false,
             // While ending, the screen waits for the summary or Home instead of going back.
@@ -63,7 +76,19 @@ object RestStateMapper {
             doneExerciseName = done?.let { workout.exercises[it.first].exercise.name },
             loggedSetCount = workout?.exercises?.sumOf { it.loggedSets.size } ?: 0,
             showEndSheet = showEndSheet,
+            undo = undo?.takeIf { it.sessionId == workout?.session?.id },
         )
+    }
+
+    /** (exercise position, set number) of the set the rest follows. */
+    private fun doneSet(w: ActiveWorkout, lastLogged: LoggedSet?): Pair<Int, Int>? {
+        if (lastLogged != null && lastLogged.sessionId == w.session.id) {
+            w.exercises.forEachIndexed { i, ex ->
+                // The set's current number: deleting an earlier set renumbers it.
+                ex.loggedSets.firstOrNull { it.id == lastLogged.setId }?.let { return i to it.setIndex }
+            }
+        }
+        return WorkoutRules.lastDoneSet(w.session.currentPosition, w.exercises.map { it.loggedSets.size })
     }
 }
 
@@ -75,6 +100,7 @@ object RestStateMapper {
 class RestViewModel @Inject constructor(
     private val restTimer: RestTimer,
     private val workoutRepository: WorkoutRepository,
+    private val setUndo: LoggedSetUndo,
     clock: Clock,
 ) : ViewModel() {
 
@@ -96,12 +122,23 @@ class RestViewModel @Inject constructor(
         rest,
         workoutRepository.observeActiveWorkout(),
         secondTicker(clock),
-        showEnd,
-        ending,
-    ) { rest, workout, now, showEnd, ending ->
+        combine(showEnd, ending, setUndo.last, setUndo.offer) { showEnd, ending, last, offer -> RestExtras(showEnd, ending, last, offer) },
+    ) { rest, workout, now, extras ->
         this.workout = workout
-        RestStateMapper.map(rest, workout, now, showEnd, ending)
+        RestStateMapper.map(rest, workout, now, extras.showEnd, extras.ending, extras.lastLogged, extras.undo)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RestUiState())
+
+    private data class RestExtras(val showEnd: Boolean, val ending: Boolean, val lastLogged: LoggedSet?, val undo: LoggedSet?)
+
+    /**
+     * UNDO: deletes the set and cancels this rest, so the screen goes back to the exercise,
+     * which shows the set's values in its card again.
+     */
+    fun undo(setId: String) {
+        viewModelScope.launch { setUndo.undo(setId) }
+    }
+
+    fun undoTimedOut(setId: String) = setUndo.expire(setId)
 
     /** −15s / +15s. */
     fun addSeconds(delta: Int) = restTimer.addSeconds(delta)
@@ -132,6 +169,7 @@ class RestViewModel @Inject constructor(
         val sessionId = workout?.session?.id ?: return
         showEnd.value = false
         ending.value = true
+        setUndo.clear()
         restTimer.cancel()
         viewModelScope.launch {
             workoutRepository.finishSession(sessionId)
@@ -143,6 +181,7 @@ class RestViewModel @Inject constructor(
         val sessionId = workout?.session?.id ?: return
         showEnd.value = false
         ending.value = true
+        setUndo.clear()
         restTimer.cancel()
         viewModelScope.launch {
             workoutRepository.discardSession(sessionId)

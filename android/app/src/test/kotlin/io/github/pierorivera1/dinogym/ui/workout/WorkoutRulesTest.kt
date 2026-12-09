@@ -12,25 +12,84 @@ import java.util.Locale
 /** The workout flow's small rules and formats: plain JVM tests. */
 class WorkoutRulesTest {
 
+    private fun p(logged: Int, target: Int = 2, showOnly: Boolean = false) = ExerciseProgress(logged, target, showOnly)
+
     @Test
     fun `logging a set before the last stays on the exercise`() {
-        assertEquals(NextMove(position = 2, finishes = false), WorkoutRules.afterLog(setsDone = 1, targetSets = 2, position = 2, exerciseCount = 6))
+        assertEquals(2, WorkoutRules.afterLog(position = 2, progress = listOf(p(2), p(2), p(1), p(0))))
     }
 
     @Test
     fun `logging the last set moves to the next exercise`() {
-        assertEquals(NextMove(position = 3, finishes = false), WorkoutRules.afterLog(setsDone = 2, targetSets = 2, position = 2, exerciseCount = 6))
+        assertEquals(3, WorkoutRules.afterLog(position = 2, progress = listOf(p(2), p(2), p(2), p(0))))
     }
 
     @Test
-    fun `logging the last set of the last exercise finishes`() {
-        assertEquals(true, WorkoutRules.afterLog(setsDone = 2, targetSets = 2, position = 5, exerciseCount = 6).finishes)
+    fun `logging the last set of the last exercise stays there instead of finishing`() {
+        val progress = listOf(p(2), p(2), p(2))
+        assertEquals(2, WorkoutRules.afterLog(position = 2, progress = progress))
+        assertEquals(true, WorkoutRules.isComplete(2, progress))
+        assertNull(WorkoutRules.nextUnfinished(2, progress))
+        assertEquals(false, WorkoutRules.restsAfterLog(2, 2, progress))
     }
 
     @Test
-    fun `skipping the last exercise finishes`() {
-        assertEquals(true, WorkoutRules.moveOn(position = 5, exerciseCount = 6).finishes)
-        assertEquals(NextMove(1, false), WorkoutRules.moveOn(position = 0, exerciseCount = 6))
+    fun `completing an exercise skips over later ones already done`() {
+        // Went back to exercise 1 (skipped); 2 is done, 3 is not.
+        assertEquals(3, WorkoutRules.afterLog(position = 1, progress = listOf(p(2), p(2), p(2), p(0))))
+        // Nothing left after it: stay, for FINISH WORKOUT.
+        assertEquals(1, WorkoutRules.afterLog(position = 1, progress = listOf(p(2), p(2), p(2))))
+    }
+
+    @Test
+    fun `a set past the target stays on the exercise without a rest`() {
+        val progress = listOf(p(3), p(0))
+        assertEquals(0, WorkoutRules.afterLog(position = 0, progress = progress))
+        assertEquals(false, WorkoutRules.restsAfterLog(0, 0, progress))
+    }
+
+    @Test
+    fun `a rest starts when there is a next set`() {
+        assertEquals(true, WorkoutRules.restsAfterLog(0, 0, listOf(p(1), p(0))))
+        assertEquals(true, WorkoutRules.restsAfterLog(0, 1, listOf(p(2), p(0))))
+    }
+
+    @Test
+    fun `skipping goes to the next exercise, and past the last one instead of finishing`() {
+        assertEquals(1, WorkoutRules.moveOn(position = 0, progress = listOf(p(0), p(0), p(0))))
+        assertEquals(3, WorkoutRules.moveOn(position = 2, progress = listOf(p(2), p(0), p(1))))
+        assertEquals(3, WorkoutRules.moveOn(position = 1, progress = listOf(p(2), p(0), p(2))))
+    }
+
+    @Test
+    fun `statuses mark done, current, skipped and upcoming`() {
+        val statuses = WorkoutRules.statuses(position = 2, progress = listOf(p(3, 3), p(2), p(1), p(0), p(0, 3), p(0)))
+        assertEquals(
+            listOf(ExerciseStatus.DONE, ExerciseStatus.DONE, ExerciseStatus.CURRENT, ExerciseStatus.UPCOMING, ExerciseStatus.UPCOMING, ExerciseStatus.UPCOMING),
+            statuses,
+        )
+        // Back on exercise 2 after logging on 4: exercise 3 was passed, so it is skipped.
+        val back = WorkoutRules.statuses(position = 2, progress = listOf(p(2), p(2), p(1), p(0), p(1), p(0)))
+        assertEquals(ExerciseStatus.SKIPPED, back[3])
+        assertEquals(ExerciseStatus.SKIPPED, back[4])
+        assertEquals(ExerciseStatus.UPCOMING, back[5])
+    }
+
+    @Test
+    fun `before the current exercise, too few sets is skipped and show-only is done`() {
+        val statuses = WorkoutRules.statuses(position = 3, progress = listOf(p(0, showOnly = true), p(1), p(2), p(0)))
+        assertEquals(listOf(ExerciseStatus.DONE, ExerciseStatus.SKIPPED, ExerciseStatus.DONE, ExerciseStatus.CURRENT), statuses)
+        // Past the last exercise there is no current one.
+        assertEquals(
+            listOf(ExerciseStatus.DONE, ExerciseStatus.SKIPPED),
+            WorkoutRules.statuses(position = 2, progress = listOf(p(2), p(0))),
+        )
+    }
+
+    @Test
+    fun `undo of a set past the target brings the extra card back`() {
+        assertEquals(true, WorkoutRules.undoNeedsExtraCard(setIndex = 3, targetSets = 2))
+        assertEquals(false, WorkoutRules.undoNeedsExtraCard(setIndex = 2, targetSets = 2))
     }
 
     @Test

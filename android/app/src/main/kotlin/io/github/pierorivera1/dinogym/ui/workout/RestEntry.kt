@@ -75,6 +75,8 @@ fun RestEntry(
             onSaveAndFinish = viewModel::saveAndFinish,
             onDiscard = viewModel::discard,
             onCloseEnd = viewModel::closeEnd,
+            onUndo = viewModel::undo,
+            onUndoTimeout = viewModel::undoTimedOut,
         ),
     )
 }

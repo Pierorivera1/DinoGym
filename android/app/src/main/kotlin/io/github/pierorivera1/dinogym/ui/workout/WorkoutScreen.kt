@@ -39,7 +39,6 @@ import io.github.pierorivera1.dinogym.ui.components.ExerciseTile
 import io.github.pierorivera1.dinogym.ui.components.PrimaryButton
 import io.github.pierorivera1.dinogym.ui.components.SecondaryButton
 import io.github.pierorivera1.dinogym.ui.components.SetRow
-import io.github.pierorivera1.dinogym.ui.components.StatBar
 import io.github.pierorivera1.dinogym.ui.components.Stepper
 import io.github.pierorivera1.dinogym.ui.components.dottedBorder
 import io.github.pierorivera1.dinogym.ui.components.mutedOnSelected
@@ -70,6 +69,14 @@ data class WorkoutActions(
     val onOpenWeight: () -> Unit = {},
     /** DONE in the weight sheet: the weight and the exercise's step. */
     val onSaveWeight: (Double, Double) -> Unit = { _, _ -> },
+    // Decision 131: the exercise list, the end of the workout and UNDO after LOG SET.
+    val onOpenExerciseList: () -> Unit = {},
+    val onGoTo: (Int) -> Unit = {},
+    val onOneMoreSet: () -> Unit = {},
+    val onNextExercise: () -> Unit = {},
+    val onFinishWorkout: () -> Unit = {},
+    val onUndo: (String) -> Unit = {},
+    val onUndoTimeout: (String) -> Unit = {},
 ) {
     companion object {
         /** Does nothing: for previews and screenshot tests. */
@@ -97,28 +104,40 @@ fun WorkoutScreen(state: WorkoutUiState, actions: WorkoutActions, modifier: Modi
         ) {
             WorkoutTopBar(state.routineName, state.elapsedSeconds, actions.onEnd)
             val exercise = state.exercise
-            if (state.isLoading || exercise == null) return@Column
+            if (state.isLoading || (exercise == null && !state.isPastEnd)) return@Column
+            // Decision 131: no auto-finish. A complete exercise, or past the last one, ends in
+            // NEXT EXERCISE or FINISH WORKOUT instead of the NEXT box.
+            val ending = exercise == null || (state.isAllDone && exercise.kind != ExerciseKind.SHOW_ONLY)
 
             Column(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                StatBar(
-                    label = stringResource(R.string.label_exercise),
-                    total = state.exerciseCount,
-                    filled = state.position,
-                    value = "${state.position + 1}/${state.exerciseCount}",
-                    markCurrent = true,
-                )
+                ExerciseBarButton(state, actions.onOpenExerciseList)
+                if (exercise == null) {
+                    RoutineEndBox()
+                    SkippedNote(state.skipped, actions.onGoTo)
+                    return@Column
+                }
                 ExerciseHeader(exercise)
                 exercise.doneSets.forEach { set -> DoneSet(set, actions.onOpenSet) }
-                if (exercise.kind == ExerciseKind.SHOW_ONLY) {
-                    ShowOnlyPart(actions)
-                } else {
-                    ActiveSet(exercise, actions)
+                when {
+                    exercise.kind == ExerciseKind.SHOW_ONLY -> ShowOnlyPart(actions)
+                    state.isAllDone -> {
+                        AllDoneBox(exercise.sets, actions.onOneMoreSet)
+                        if (state.nextUnfinished == null) SkippedNote(state.skipped, actions.onGoTo)
+                    }
+                    else -> ActiveSet(exercise, actions)
                 }
             }
-            NextBox(state.next)
+            state.undo?.let { set ->
+                LoggedSetUndoBar(set, onUndo = { actions.onUndo(set.setId) }, onTimeout = { actions.onUndoTimeout(set.setId) })
+            }
+            if (ending) {
+                AllDoneAction(state.nextUnfinished, actions.onNextExercise, actions.onFinishWorkout)
+            } else {
+                NextBox(state.next)
+            }
         }
         Sheet(state, actions)
     }
@@ -213,7 +232,12 @@ private fun ActiveSet(exercise: ActiveExerciseUi, actions: WorkoutActions) {
     val valueWidth = if (exercise.weightKg != null) 104.dp else null
     val gap = if (exercise.weightKg != null) 12.dp else 16.dp
     ActiveSetCard(
-        title = stringResource(R.string.workout_set_of, exercise.nextSetIndex, exercise.sets),
+        // A set past the target (ONE MORE SET) reads "SET 3", not "SET 3 OF 2".
+        title = if (exercise.nextSetIndex > exercise.sets) {
+            stringResource(R.string.workout_set_label, exercise.nextSetIndex)
+        } else {
+            stringResource(R.string.workout_set_of, exercise.nextSetIndex, exercise.sets)
+        },
         footer = footer,
     ) {
         if (exercise.template != null) {
@@ -344,6 +368,7 @@ private fun Sheet(state: WorkoutUiState, actions: WorkoutActions) {
         )
         is WorkoutSheet.Weight -> WeightEntrySheet(sheet, actions.onSaveWeight, actions.onCloseSheet)
         WorkoutSheet.End -> EndWorkoutSheet(state.loggedSetCount, actions.onSaveAndFinish, actions.onDiscard, actions.onCloseSheet)
+        WorkoutSheet.ExerciseList -> ExerciseListSheet(state.routineName, state.exercises, actions.onGoTo, actions.onCloseSheet)
     }
 }
 

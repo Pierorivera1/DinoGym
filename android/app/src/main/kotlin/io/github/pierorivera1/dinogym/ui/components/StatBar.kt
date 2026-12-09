@@ -23,6 +23,8 @@ import io.github.pierorivera1.dinogym.ui.theme.DinoTheme
  * of which the first [filled] are `primary`, then [value] (`3/6`, `0:45`) in Pixelify.
  * With [markCurrent], the block after the filled ones is `select`: the step in progress.
  * The blocks share the width left over by the label and value.
+ * [isFilled], when given, picks the filled blocks one by one instead (the workout leaves a
+ * skipped exercise empty), and [description] replaces what screen readers hear.
  */
 @Composable
 fun StatBar(
@@ -32,11 +34,13 @@ fun StatBar(
     value: String,
     modifier: Modifier = Modifier,
     markCurrent: Boolean = false,
+    isFilled: ((Int) -> Boolean)? = null,
+    description: String = "$label $value",
 ) {
     val colors = DinoTheme.colors
     Row(
         // Screen readers hear "EXERCISE 3/6" instead of a list of blocks.
-        modifier = modifier.clearAndSetSemantics { contentDescription = "$label $value" },
+        modifier = modifier.clearAndSetSemantics { contentDescription = description },
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -44,8 +48,8 @@ fun StatBar(
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             repeat(total) { i ->
                 val fill = when {
-                    i < filled -> colors.primary
                     markCurrent && i == filled -> colors.select
+                    isFilled?.invoke(i) ?: (i < filled) -> colors.primary
                     else -> Color.Transparent
                 }
                 Box(
