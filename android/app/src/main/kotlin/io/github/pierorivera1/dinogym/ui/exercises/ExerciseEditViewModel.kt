@@ -1,11 +1,13 @@
 package io.github.pierorivera1.dinogym.ui.exercises
 
+import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.pierorivera1.dinogym.R
 import io.github.pierorivera1.dinogym.data.repository.ExerciseRepository
 import io.github.pierorivera1.dinogym.di.ApplicationScope
 import io.github.pierorivera1.dinogym.domain.model.Exercise
@@ -43,20 +45,32 @@ private sealed interface EditLoad {
  * The edits live in a draft copy of the exercise, read once from the database; the database
  * only gets valid values (see [ExerciseEditRules.toStore]). Writes run in the application
  * scope, so the last one still finishes after this ViewModel is cleared.
+ *
+ * [isNew] is true when `+ NEW` just created the exercise: if it is left as created, leaving
+ * the editor deletes it (decision 129). Switching to SHOW ONLY asks first when sets are
+ * logged ([ExerciseEditRules.needsKindConfirm]).
  */
 @HiltViewModel(assistedFactory = ExerciseEditViewModel.Factory::class)
 class ExerciseEditViewModel @AssistedInject constructor(
     @Assisted private val exerciseId: String,
+    @Assisted private val isNew: Boolean,
     private val exerciseRepository: ExerciseRepository,
     @ApplicationScope private val appScope: CoroutineScope,
+    app: Application,
 ) : ViewModel() {
 
     @AssistedFactory
     interface Factory {
-        fun create(exerciseId: String): ExerciseEditViewModel
+        fun create(exerciseId: String, isNew: Boolean): ExerciseEditViewModel
     }
 
     private val load = MutableStateFlow<EditLoad>(EditLoad.Loading)
+
+    /** The logged-set count while the SHOW ONLY sheet is open, else null. */
+    private val showOnlyConfirm = MutableStateFlow<Int?>(null)
+
+    /** The name `+ NEW` gives an exercise: one still called this may be deleted on leaving. */
+    private val defaultName = app.getString(R.string.exercises_new_name)
 
     /** What the database holds (as far as this screen knows). Read by the write coroutine. */
     @Volatile
@@ -69,11 +83,12 @@ class ExerciseEditViewModel @AssistedInject constructor(
     val state: StateFlow<ExerciseEditUiState> = combine(
         load,
         exerciseRepository.observeRoutineNamesUsing(exerciseId),
-    ) { load, usedIn ->
+        showOnlyConfirm,
+    ) { load, usedIn, confirm ->
         when (load) {
             EditLoad.Loading -> ExerciseEditUiState()
             EditLoad.Missing -> ExerciseEditUiState(isLoading = false, isMissing = true)
-            is EditLoad.Ready -> ExerciseEditRules.uiState(load.draft, usedIn)
+            is EditLoad.Ready -> ExerciseEditRules.uiState(load.draft, usedIn, confirm)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ExerciseEditUiState())
 
@@ -91,7 +106,38 @@ class ExerciseEditViewModel @AssistedInject constructor(
 
     fun changeIcon(icon: ExerciseIcon) = edit { it.copy(icon = icon) }
 
-    fun changeKind(kind: ExerciseKind) = edit { ExerciseEditRules.withKind(it, kind) }
+    /**
+     * HOW IT IS LOGGED. Switching to SHOW ONLY with sets logged opens a sheet first
+     * ([confirmShowOnly] or [dismissShowOnly]); any other switch is written at once.
+     */
+    fun changeKind(kind: ExerciseKind) {
+        val current = (load.value as? EditLoad.Ready)?.draft ?: return
+        if (kind == current.kind) return
+        if (kind != ExerciseKind.SHOW_ONLY) {
+            edit { ExerciseEditRules.withKind(it, kind) }
+            return
+        }
+        viewModelScope.launch {
+            val logged = exerciseRepository.countLoggedSets(exerciseId)
+            if (ExerciseEditRules.needsKindConfirm(current.kind, kind, logged)) {
+                showOnlyConfirm.value = logged
+            } else {
+                edit { ExerciseEditRules.withKind(it, kind) }
+            }
+        }
+    }
+
+    /** SHOW ONLY in the sheet: switches the kind. */
+    fun confirmShowOnly() {
+        if (showOnlyConfirm.value == null) return
+        showOnlyConfirm.value = null
+        edit { ExerciseEditRules.withKind(it, ExerciseKind.SHOW_ONLY) }
+    }
+
+    /** CANCEL, the close box or Back: the kind stays as it was. */
+    fun dismissShowOnly() {
+        showOnlyConfirm.value = null
+    }
 
     fun changeWeightEnabled(enabled: Boolean) = edit { it.copy(weightEnabled = enabled) }
 
@@ -109,6 +155,17 @@ class ExerciseEditViewModel @AssistedInject constructor(
 
     override fun onCleared() {
         saveNow()
+        if (isNew) discardIfUntouched()
+    }
+
+    /**
+     * Deletes the exercise `+ NEW` created when it is left as created. Runs after [saveNow]
+     * under the same lock; the database checks again that nothing uses it.
+     */
+    private fun discardIfUntouched() {
+        val stored = saved ?: return
+        if (!ExerciseEditRules.isUntouchedNew(stored, defaultName)) return
+        appScope.launch { writeLock.withLock { exerciseRepository.discardIfUnused(exerciseId, defaultName) } }
     }
 
     private fun edit(typing: Boolean = false, change: (Exercise) -> Exercise) {

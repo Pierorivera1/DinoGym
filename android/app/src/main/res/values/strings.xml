@@ -51,6 +51,8 @@
     <string name="stats_progress_empty">No exercises to show. Add one in Exercises.</string>
     <string name="stats_progress_best">Best set 1</string>
     <string name="stats_progress_none">No sets yet</string>
+    <!-- Tag on an archived exercise in PROGRESS: its progress stays after archiving. -->
+    <string name="stats_progress_archived">ARCHIVED</string>
     <string name="stats_open_progress_cd">Progress for %1$s</string>
 
     <string name="session_delete_cd">Delete this workout</string>

@@ -45,6 +45,7 @@
     <string name="stats_progress_empty">No hay ejercicios que mostrar. Agrega uno en Ejercicios.</string>
     <string name="stats_progress_best">Mejor serie 1</string>
     <string name="stats_progress_none">Sin series aún</string>
+    <string name="stats_progress_archived">ARCHIVADO</string>
     <string name="stats_open_progress_cd">Progreso de %1$s</string>
 
     <string name="session_delete_cd">Borrar este entreno</string>

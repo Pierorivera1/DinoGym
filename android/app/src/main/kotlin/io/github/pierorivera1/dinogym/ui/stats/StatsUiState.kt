@@ -58,7 +58,10 @@ object StatsHistoryMapper {
     }
 }
 
-/** What the PROGRESS tab shows: every active exercise with its best set 1. */
+/**
+ * What the PROGRESS tab shows: every active exercise with its best set 1, then the archived
+ * exercises that have one (decision 129).
+ */
 data class ProgressListUiState(
     val isLoading: Boolean = true,
     val rows: List<ProgressListRow> = emptyList(),
@@ -72,21 +75,37 @@ data class ProgressListRow(
     val best: SetOneResult?,
     /** Show [best] as `20 kg × 8` instead of `8`. */
     val usesWeight: Boolean,
+    /** Archived: listed after the active exercises, with an ARCHIVED tag. */
+    val archived: Boolean = false,
 )
 
 /** Builds [ProgressListUiState]. A plain function, so it is unit-tested. */
 object ProgressListMapper {
     /**
-     * [exercises] are the active ones, sorted by name like the library. Show-only exercises
-     * (jump rope) are never logged, so they have no progress and are left out.
+     * [exercises] are the active ones and [archived] the archived ones, each sorted by name
+     * like the library. Show-only exercises (jump rope) are never logged, so they have no
+     * progress and are left out. Archiving keeps an exercise's history and progress, so an
+     * archived exercise with a best set 1 is listed after the active ones; one never logged
+     * is left out, as it has nothing to show.
      */
-    fun map(exercises: List<Exercise>, bests: Map<String, SetOneResult>): ProgressListUiState = ProgressListUiState(
+    fun map(
+        exercises: List<Exercise>,
+        bests: Map<String, SetOneResult>,
+        archived: List<Exercise> = emptyList(),
+    ): ProgressListUiState = ProgressListUiState(
         isLoading = false,
-        rows = exercises
-            .filter { it.kind != ExerciseKind.SHOW_ONLY }
-            .map { exercise ->
-                val best = bests[exercise.id]
-                ProgressListRow(exercise.id, exercise.name, exercise.icon, best, usesWeight = (best?.weightKg ?: 0.0) > 0.0)
-            },
+        rows = exercises.filter { it.kind != ExerciseKind.SHOW_ONLY }.map { row(it, bests[it.id], archived = false) } +
+            archived
+                .filter { it.kind != ExerciseKind.SHOW_ONLY && it.id in bests }
+                .map { row(it, bests[it.id], archived = true) },
+    )
+
+    private fun row(exercise: Exercise, best: SetOneResult?, archived: Boolean) = ProgressListRow(
+        exercise.id,
+        exercise.name,
+        exercise.icon,
+        best,
+        usesWeight = (best?.weightKg ?: 0.0) > 0.0,
+        archived = archived,
     )
 }

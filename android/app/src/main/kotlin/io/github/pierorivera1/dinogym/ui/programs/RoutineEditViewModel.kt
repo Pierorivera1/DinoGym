@@ -46,10 +46,14 @@ private data class RoutineLocal(
  *
  * The picker's search and ticks live here, not in the sheet, so they survive a trip to the
  * exercise editor: `+ NEW EXERCISE` creates the exercise, ticks it, then opens its editor.
+ *
+ * [isNew] is true when `+ NEW` just created the routine: left as created (default name, no
+ * exercises, in no cycle), leaving the editor deletes it (decision 129).
  */
 @HiltViewModel(assistedFactory = RoutineEditViewModel.Factory::class)
 class RoutineEditViewModel @AssistedInject constructor(
     @Assisted private val routineId: String,
+    @Assisted private val isNew: Boolean,
     private val routineRepository: RoutineRepository,
     private val exerciseRepository: ExerciseRepository,
     private val programRepository: ProgramRepository,
@@ -60,13 +64,17 @@ class RoutineEditViewModel @AssistedInject constructor(
 
     @AssistedFactory
     interface Factory {
-        fun create(routineId: String): RoutineEditViewModel
+        fun create(routineId: String, isNew: Boolean): RoutineEditViewModel
     }
 
     private val name = NameSaver(viewModelScope, appScope) { routineRepository.renameRoutine(routineId, it) }
     private val local = MutableStateFlow(RoutineLocal())
     private val writeLock = Mutex()
     private var creating = false
+
+    /** Something besides the name was written: the routine is no longer as `+ NEW` made it. */
+    @Volatile
+    private var wroteSomething = false
 
     private val library = exerciseRepository.observeExercises(archived = false)
 
@@ -219,6 +227,10 @@ class RoutineEditViewModel @AssistedInject constructor(
 
     override fun onCleared() {
         name.flush()
+        val defaultName = app.getString(R.string.routines_new_name)
+        if (isNew && isUntouchedNew(wroteSomething, name.draft.value, defaultName)) {
+            appScope.launch { writeLock.withLock { routineRepository.discardIfEmpty(routineId, defaultName) } }
+        }
     }
 
     private fun editTarget(itemId: String, change: (Target) -> Target) {
@@ -231,6 +243,7 @@ class RoutineEditViewModel @AssistedInject constructor(
     }
 
     private fun write(block: suspend () -> Unit) {
+        wroteSomething = true
         appScope.launch { writeLock.withLock { block() } }
     }
 }

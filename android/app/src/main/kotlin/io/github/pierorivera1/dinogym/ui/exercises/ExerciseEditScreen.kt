@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -52,6 +53,7 @@ import io.github.pierorivera1.dinogym.R
 import io.github.pierorivera1.dinogym.domain.model.ExerciseIcon
 import io.github.pierorivera1.dinogym.domain.model.ExerciseKind
 import io.github.pierorivera1.dinogym.domain.rules.PatternRules
+import io.github.pierorivera1.dinogym.ui.components.ConfirmSheet
 import io.github.pierorivera1.dinogym.ui.components.PixelIcon
 import io.github.pierorivera1.dinogym.ui.components.PixelTextField
 import io.github.pierorivera1.dinogym.ui.components.SecondaryButton
@@ -73,6 +75,10 @@ data class ExerciseEditActions(
     val onPatternChange: (String) -> Unit,
     val onWeightChange: (Boolean) -> Unit,
     val onArchivedChange: (Boolean) -> Unit,
+    /** SHOW ONLY in the sheet that asks before hiding a logged exercise. */
+    val onConfirmShowOnly: () -> Unit = {},
+    /** CANCEL or close on that sheet. */
+    val onDismissShowOnly: () -> Unit = {},
 ) {
     companion object {
         /** No-op actions, for screenshot tests. */
@@ -108,6 +114,7 @@ private val KindChoices = listOf(
  * archived exercise) at the bottom with a note of the routines that use it. No bottom bar and
  * no Save button. Stateless: it draws [state] and reports edits through [actions].
  * [focusName] focuses the name field once, for an exercise `+ NEW` just created.
+ * With [ExerciseEditUiState.showOnlyConfirm] set, a [ConfirmSheet] asks before SHOW ONLY.
  */
 @Composable
 fun ExerciseEditScreen(
@@ -145,6 +152,16 @@ fun ExerciseEditScreen(
                 state.isMissing -> Text(stringResource(R.string.exercise_missing), style = DinoTheme.type.body, color = colors.muted)
                 else -> EditorFields(state, actions, focusName)
             }
+        }
+        state.showOnlyConfirm?.let { logged ->
+            ConfirmSheet(
+                title = stringResource(R.string.exercise_show_only_confirm_title),
+                message = pluralStringResource(R.plurals.exercise_show_only_confirm_message, logged, state.name, logged),
+                confirmLabel = stringResource(R.string.exercise_kind_show_only),
+                onConfirm = actions.onConfirmShowOnly,
+                onDismiss = actions.onDismissShowOnly,
+                destructive = false,
+            )
         }
     }
 }

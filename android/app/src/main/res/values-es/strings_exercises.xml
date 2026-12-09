@@ -30,6 +30,12 @@
     <string name="exercise_kind_pattern">PATRÓN</string>
     <string name="exercise_kind_show_only">SIN REGISTRO</string>
     <string name="exercise_kind_show_only_help">Aparece en la rutina pero no se registra, como saltar soga al final de Pierna.</string>
+    <string name="exercise_show_only_confirm_title">¿SIN REGISTRO?</string>
+    <plurals name="exercise_show_only_confirm_message">
+        <item quantity="one">%1$s tiene %2$d serie registrada. Sin registro ya no se registra en los entrenamientos y sale de PROGRESO. Su historial se queda: vuelve a REPS o PATRÓN para verlo otra vez.</item>
+        <item quantity="many">%1$s tiene %2$d series registradas. Sin registro ya no se registra en los entrenamientos y sale de PROGRESO. Su historial se queda: vuelve a REPS o PATRÓN para verlo otra vez.</item>
+        <item quantity="other">%1$s tiene %2$d series registradas. Sin registro ya no se registra en los entrenamientos y sale de PROGRESO. Su historial se queda: vuelve a REPS o PATRÓN para verlo otra vez.</item>
+    </plurals>
     <string name="exercise_pattern_label">PATRÓN</string>
     <string name="exercise_pattern_help">{n} es el número que registras. Se ve así:</string>
     <string name="exercise_pattern_error">Pon {n} donde va el número que registras. Hasta entonces se queda el último patrón con {n}.</string>

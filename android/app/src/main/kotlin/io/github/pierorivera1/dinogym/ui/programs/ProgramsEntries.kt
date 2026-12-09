@@ -57,7 +57,7 @@ fun ProgramEditEntry(
     onOpenSettings: () -> Unit,
     viewModel: ProgramEditViewModel = hiltViewModel<ProgramEditViewModel, ProgramEditViewModel.Factory>(
         key = programId,
-        creationCallback = { factory -> factory.create(programId) },
+        creationCallback = { factory -> factory.create(programId, isNew) },
     ),
     share: ShareViewModel = hiltViewModel(),
 ) {
@@ -106,7 +106,7 @@ fun RoutineEditEntry(
     onOpenSettings: () -> Unit,
     viewModel: RoutineEditViewModel = hiltViewModel<RoutineEditViewModel, RoutineEditViewModel.Factory>(
         key = routineId,
-        creationCallback = { factory -> factory.create(routineId) },
+        creationCallback = { factory -> factory.create(routineId, isNew) },
     ),
     share: ShareViewModel = hiltViewModel(),
 ) {

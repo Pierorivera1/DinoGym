@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.pierorivera1.dinogym.data.repository.ExerciseRepository
 import io.github.pierorivera1.dinogym.data.repository.HistoryRepository
-import kotlinx.coroutines.flow.MutableStateFlow
+import io.github.pierorivera1.dinogym.ui.navigation.TabMemory
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,16 +15,15 @@ import java.time.ZoneId
 import javax.inject.Inject
 
 /**
- * The Stats tab shell: which segment is selected. It lives as long as the Stats entry, so
- * coming back from a past session or a progress view keeps the segment.
+ * The Stats tab shell: which segment is selected. The choice is kept in [TabMemory], so
+ * coming back from a past session, a progress view or another tab keeps the segment.
  */
 @HiltViewModel
-class StatsViewModel @Inject constructor() : ViewModel() {
-    private val _tab = MutableStateFlow(StatsTab.HISTORY)
-    val tab: StateFlow<StatsTab> = _tab.asStateFlow()
+class StatsViewModel @Inject constructor(private val memory: TabMemory) : ViewModel() {
+    val tab: StateFlow<StatsTab> = memory.statsTab.asStateFlow()
 
     fun selectTab(tab: StatsTab) {
-        _tab.value = tab
+        memory.statsTab.value = tab
     }
 }
 
@@ -39,7 +38,7 @@ class StatsHistoryViewModel @Inject constructor(historyRepository: HistoryReposi
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StatsHistoryUiState())
 }
 
-/** The PROGRESS segment: active exercises with their best set 1. */
+/** The PROGRESS segment: active exercises with their best set 1, then archived ones with history. */
 @HiltViewModel
 class ProgressListViewModel @Inject constructor(
     exerciseRepository: ExerciseRepository,
@@ -47,7 +46,7 @@ class ProgressListViewModel @Inject constructor(
 ) : ViewModel() {
     val state: StateFlow<ProgressListUiState> = combine(
         exerciseRepository.observeExercises(archived = false),
+        exerciseRepository.observeExercises(archived = true),
         historyRepository.observeBestSetOnes(),
-        ProgressListMapper::map,
-    ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProgressListUiState())
+    ) { active, archived, bests -> ProgressListMapper.map(active, bests, archived) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProgressListUiState())
 }

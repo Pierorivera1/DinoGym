@@ -123,6 +123,19 @@ class ProgramRepository @Inject constructor(
         programDao.softDelete(id, now)
     }
 
+    /**
+     * Soft-deletes program [id] when it is still what `+ NEW` created: named [defaultName],
+     * Calisthenics, with an empty cycle (decision 129). Returns whether it was deleted. If it
+     * became active because none was, no program is active again, as before it was created.
+     */
+    suspend fun discardIfEmpty(id: String, defaultName: String): Boolean = db.withWriteTransaction {
+        val program = programDao.getById(id)
+        val empty = program != null && program.name == defaultName &&
+            program.type == ProgramType.CALISTHENICS.name && programDao.getCycle(id).isEmpty()
+        if (empty) programDao.softDelete(id, clock.millis())
+        empty
+    }
+
     /** Makes [id] the only active program. */
     suspend fun setActiveProgram(id: String) = db.withWriteTransaction {
         val now = clock.millis()

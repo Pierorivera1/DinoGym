@@ -58,6 +58,10 @@ interface RoutineDao {
     @Query("UPDATE routine SET deletedAt = :now, updatedAt = :now WHERE id = :id")
     suspend fun softDelete(id: String, now: Long)
 
+    /** Sessions ever started from the routine, deleted ones included. */
+    @Query("SELECT COUNT(*) FROM session WHERE routineId = :routineId")
+    suspend fun countSessions(routineId: String): Int
+
     // Routine exercises
 
     @Query("SELECT * FROM routine_exercise WHERE routineId = :routineId AND deletedAt IS NULL ORDER BY position")

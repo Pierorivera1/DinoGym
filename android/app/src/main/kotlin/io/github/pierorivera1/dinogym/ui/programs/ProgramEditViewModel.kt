@@ -30,10 +30,14 @@ import kotlinx.coroutines.sync.withLock
  *
  * Writes run in the application scope, one at a time, so they finish even if the screen
  * closes right after a tap and never overtake each other.
+ *
+ * [isNew] is true when `+ NEW` just created the program: left as created (default name,
+ * Calisthenics, no steps), leaving the editor deletes it (decision 129).
  */
 @HiltViewModel(assistedFactory = ProgramEditViewModel.Factory::class)
 class ProgramEditViewModel @AssistedInject constructor(
     @Assisted private val programId: String,
+    @Assisted private val isNew: Boolean,
     private val programRepository: ProgramRepository,
     private val routineRepository: RoutineRepository,
     @ApplicationScope private val appScope: CoroutineScope,
@@ -42,7 +46,7 @@ class ProgramEditViewModel @AssistedInject constructor(
 
     @AssistedFactory
     interface Factory {
-        fun create(programId: String): ProgramEditViewModel
+        fun create(programId: String, isNew: Boolean): ProgramEditViewModel
     }
 
     private val name = NameSaver(viewModelScope, appScope) { programRepository.renameProgram(programId, it) }
@@ -50,6 +54,10 @@ class ProgramEditViewModel @AssistedInject constructor(
     private val undo = MutableStateFlow<RemovedStep?>(null)
     private val writeLock = Mutex()
     private var creating = false
+
+    /** Something besides the name was written: the program is no longer as `+ NEW` made it. */
+    @Volatile
+    private var wroteSomething = false
 
     val state: StateFlow<ProgramEditUiState> = combine(
         programRepository.observeProgram(programId),
@@ -150,9 +158,14 @@ class ProgramEditViewModel @AssistedInject constructor(
 
     override fun onCleared() {
         name.flush()
+        val defaultName = app.getString(R.string.programs_new_name)
+        if (isNew && isUntouchedNew(wroteSomething, name.draft.value, defaultName)) {
+            appScope.launch { writeLock.withLock { programRepository.discardIfEmpty(programId, defaultName) } }
+        }
     }
 
     private fun write(block: suspend () -> Unit) {
+        wroteSomething = true
         appScope.launch { writeLock.withLock { block() } }
     }
 }

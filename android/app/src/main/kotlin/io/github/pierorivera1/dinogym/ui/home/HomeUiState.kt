@@ -68,8 +68,8 @@ data class HomeExerciseRow(
 /** "Last time you did 6 pull-ups on set 1." */
 data class LastSetOne(val exerciseName: String, val reps: Int)
 
-/** The last finished workout row. */
-data class LastWorkout(val routineName: String, val date: LocalDate)
+/** The last finished workout row. Tapping it opens session [sessionId]. */
+data class LastWorkout(val routineName: String, val date: LocalDate, val sessionId: String)
 
 /**
  * Turns the repositories' data into [HomeUiState]. A plain function, so it is unit-tested.
@@ -86,7 +86,7 @@ object HomeStateMapper {
         lastSetOnes: Map<String, SetOneResult>,
     ): HomeUiState {
         val lastWorkout = lastFinished?.let {
-            LastWorkout(it.routineName, Instant.ofEpochMilli(it.session.startedAt).atZone(zone).toLocalDate())
+            LastWorkout(it.routineName, Instant.ofEpochMilli(it.session.startedAt).atZone(zone).toLocalDate(), it.session.id)
         }
         if (program == null) return HomeUiState(today = today, lastWorkout = lastWorkout)
 

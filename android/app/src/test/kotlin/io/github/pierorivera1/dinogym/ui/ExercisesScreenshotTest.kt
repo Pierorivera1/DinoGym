@@ -150,6 +150,18 @@ class ExercisesScreenshotTest {
     @Config(qualifiers = SPANISH)
     fun confirmSheetDaySpanish() = capture("exercises_confirm_es_day", ThemeMode.DAY) { ConfirmOverEditor() }
 
+    /** Switching an exercise with logged sets to SHOW ONLY asks first (decision 129). */
+    @Test
+    fun showOnlyConfirmNightEnglish() = capture("exercises_show_only_en_night", ThemeMode.NIGHT) {
+        ExerciseEditScreen(Samples.dips(spanish = false).copy(showOnlyConfirm = 42), ExerciseEditActions.None)
+    }
+
+    @Test
+    @Config(qualifiers = SPANISH)
+    fun showOnlyConfirmDaySpanish() = capture("exercises_show_only_es_day", ThemeMode.DAY) {
+        ExerciseEditScreen(Samples.dips(spanish = true).copy(showOnlyConfirm = 1), ExerciseEditActions.None)
+    }
+
     @Composable
     private fun Library(state: ExerciseLibraryUiState) {
         AppShell(tab = BottomTab.EXERCISES, onTabClick = {}, onStartClick = {}) {

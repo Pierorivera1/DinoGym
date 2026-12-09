@@ -19,6 +19,15 @@ import org.junit.Test
 /** The Programs screens' state mapping and editing rules (targets, picker search). */
 class ProgramsRulesTest {
 
+    @Test
+    fun aNewProgramOrRoutineIsUntouchedWhileOnlyTheDefaultNameIsThere() {
+        assertTrue(isUntouchedNew(wroteSomething = false, draft = null, defaultName = "New routine"))
+        assertTrue(isUntouchedNew(wroteSomething = false, draft = "  ", defaultName = "New routine"))
+        assertTrue(isUntouchedNew(wroteSomething = false, draft = " New routine ", defaultName = "New routine"))
+        assertFalse(isUntouchedNew(wroteSomething = false, draft = "Pull", defaultName = "New routine"))
+        assertFalse(isUntouchedNew(wroteSomething = true, draft = null, defaultName = "New routine"))
+    }
+
     private fun program(id: String, active: Boolean, currentStep: Int, vararg routines: String?) = ProgramWithCycle(
         Program(id, id.uppercase(), ProgramType.CALISTHENICS, currentStep, active),
         routines.mapIndexed { i, r -> CycleStepInfo(CycleStep("$id-$i", id, i, r?.lowercase()), r) },
