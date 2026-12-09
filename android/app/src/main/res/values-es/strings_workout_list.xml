@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workout_undo_logged">Serie %1$d de %2$s registrada · %3$s</string>
+
+    <string name="cd_exercise_list">Ejercicio %1$d de %2$d, abre la lista de ejercicios</string>
+    <string name="workout_list_title">EJERCICIOS · %1$s</string>
+    <string name="workout_list_help">Toca uno para ir a él. Los saltados esperan aquí hasta que los hagas o termines.</string>
+    <string name="workout_list_skipped">SALTADO</string>
+    <string name="cd_exercise_done">hecho</string>
+    <string name="cd_exercise_current">ejercicio actual</string>
+
+    <plurals name="workout_all_done">
+        <item quantity="one">%d SERIE HECHA</item>
+        <item quantity="many">LAS %d SERIES HECHAS</item>
+        <item quantity="other">LAS %d SERIES HECHAS</item>
+    </plurals>
+    <string name="workout_routine_end">FIN DE LA RUTINA</string>
+    <string name="action_one_more_set">OTRA SERIE</string>
+    <plurals name="workout_skipped_note">
+        <item quantity="one">%1$d ejercicio saltado: %2$s</item>
+        <item quantity="many">%1$d ejercicios saltados: %2$s</item>
+        <item quantity="other">%1$d ejercicios saltados: %2$s</item>
+    </plurals>
+    <string name="action_go_to_it">IR</string>
+    <string name="cd_go_to_exercise">Ir a %1$s</string>
+    <string name="action_finish_workout">TERMINAR ENTRENO</string>
+    <string name="action_next_exercise">SIGUIENTE EJERCICIO</string>
+</resources>

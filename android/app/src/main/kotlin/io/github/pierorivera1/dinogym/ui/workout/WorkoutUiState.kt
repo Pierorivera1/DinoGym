@@ -21,7 +21,24 @@ data class WorkoutUiState(
     /** Sets logged in the whole workout, for the end-workout sheet. */
     val loggedSetCount: Int = 0,
     val sheet: WorkoutSheet = WorkoutSheet.None,
-)
+    /** Every exercise with where it stands, for the EXERCISE bar and the exercise list (decision 131). */
+    val exercises: List<ExerciseRowUi> = emptyList(),
+    /** The current exercise has all its sets: "ALL n SETS DONE" instead of the set card. */
+    val isAllDone: Boolean = false,
+    /** The next exercise that is not done, for NEXT EXERCISE; null shows FINISH WORKOUT. */
+    val nextUnfinished: Int? = null,
+    /** The set UNDO is offered for on this screen (no rest was started for it). */
+    val undo: LoggedSet? = null,
+) {
+    /** Past the last exercise (after SKIP or DONE on it): only FINISH WORKOUT is left. */
+    val isPastEnd: Boolean get() = !isLoading && exerciseCount > 0 && position >= exerciseCount
+
+    /** Exercises passed with fewer sets than their target. */
+    val skipped: List<ExerciseRowUi> get() = exercises.filter { it.status == ExerciseStatus.SKIPPED }
+}
+
+/** ONE MORE SET was tapped on a complete exercise: the card is back for set [setIndex]. */
+data class ExtraSet(val exerciseId: String, val setIndex: Int)
 
 /** The exercise being done. */
 data class ActiveExerciseUi(
@@ -88,6 +105,9 @@ sealed interface WorkoutSheet {
 
     /** The ✕: save and finish, discard, or keep going. */
     data object End : WorkoutSheet
+
+    /** Tapping the EXERCISE bar: every exercise, to jump to one (decision 131). */
+    data object ExerciseList : WorkoutSheet
 }
 
 /** The stepper values the user changed for one set, before logging it. */
@@ -102,10 +122,14 @@ object WorkoutStateMapper {
         draft: SetDraft?,
         note: String,
         sheet: WorkoutSheet,
+        extraSet: ExtraSet? = null,
+        undo: LoggedSet? = null,
     ): WorkoutUiState {
         val position = workout.session.currentPosition
         val current = workout.currentExercise
         val next = workout.exercises.getOrNull(position + 1)
+        val progress = progressOf(workout)
+        val extraSetShown = current != null && extraSet == ExtraSet(current.exercise.id, current.loggedSets.size + 1)
         return WorkoutUiState(
             isLoading = false,
             routineName = workout.routine.name,
@@ -124,7 +148,16 @@ object WorkoutStateMapper {
             },
             loggedSetCount = workout.exercises.sumOf { it.loggedSets.size },
             sheet = sheet,
+            exercises = ExerciseListMapper.rows(workout),
+            isAllDone = WorkoutRules.isComplete(position, progress) && !extraSetShown,
+            nextUnfinished = WorkoutRules.nextUnfinished(position, progress),
+            undo = undo?.takeIf { it.sessionId == workout.session.id },
         )
+    }
+
+    /** Sets logged and targets of every exercise, for [WorkoutRules]. */
+    fun progressOf(workout: ActiveWorkout): List<ExerciseProgress> = workout.exercises.map {
+        ExerciseProgress(it.loggedSets.size, it.routineExercise.sets, showOnly = it.exercise.kind == ExerciseKind.SHOW_ONLY)
     }
 
     private fun exerciseUi(workout: ActiveWorkout, ex: WorkoutExercise, draft: SetDraft?, note: String): ActiveExerciseUi {

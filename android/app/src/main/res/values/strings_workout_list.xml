@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Workout: UNDO after LOG SET, the exercise list and finishing (decision 131, mock WorkoutFixes.dc.html). -->
+<resources>
+    <!-- UNDO bar after LOG SET. %1$d is the set number, %2$s the exercise, %3$s "7 reps" or "7 reps · 60 kg". -->
+    <string name="workout_undo_logged">Set %1$d of %2$s logged · %3$s</string>
+
+    <!-- The EXERCISE bar and the exercise list sheet. -->
+    <string name="cd_exercise_list">Exercise %1$d of %2$d, open the list of exercises</string>
+    <string name="workout_list_title">EXERCISES · %1$s</string>
+    <string name="workout_list_help">Tap one to go to it. Skipped exercises wait here until you do them or finish.</string>
+    <string name="workout_list_skipped">SKIPPED</string>
+    <string name="cd_exercise_done">done</string>
+    <string name="cd_exercise_current">current exercise</string>
+
+    <!-- An exercise with all its sets, and the end of the routine. -->
+    <plurals name="workout_all_done">
+        <item quantity="one">%d SET DONE</item>
+        <item quantity="other">ALL %d SETS DONE</item>
+    </plurals>
+    <string name="workout_routine_end">END OF THE ROUTINE</string>
+    <string name="action_one_more_set">ONE MORE SET</string>
+    <!-- %1$d is the count, %2$s the names, separated by commas. -->
+    <plurals name="workout_skipped_note">
+        <item quantity="one">%1$d exercise skipped: %2$s</item>
+        <item quantity="other">%1$d exercises skipped: %2$s</item>
+    </plurals>
+    <string name="action_go_to_it">GO TO IT</string>
+    <string name="cd_go_to_exercise">Go to %1$s</string>
+    <string name="action_finish_workout">FINISH WORKOUT</string>
+    <string name="action_next_exercise">NEXT EXERCISE</string>
+</resources>

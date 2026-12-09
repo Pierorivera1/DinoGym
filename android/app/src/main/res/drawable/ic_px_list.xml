@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 16x16 pixel icon "list", redrawn from WorkoutFixes.dc.html. Tinted in code; the fill is a placeholder. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="16"
+    android:viewportHeight="16">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M2,2h2v2h-2zM5,2h8v2h-8zM2,5h2v2h-2zM5,5h8v2h-8zM2,8h2v2h-2zM5,8h8v2h-8z" />
+</vector>

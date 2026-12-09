@@ -21,6 +21,10 @@ import io.github.pierorivera1.dinogym.ui.theme.DinoTheme
 import io.github.pierorivera1.dinogym.ui.theme.ThemeMode
 import io.github.pierorivera1.dinogym.ui.workout.ActiveExerciseUi
 import io.github.pierorivera1.dinogym.ui.workout.DoneSetUi
+import io.github.pierorivera1.dinogym.ui.workout.ExerciseProgress
+import io.github.pierorivera1.dinogym.ui.workout.ExerciseRowUi
+import io.github.pierorivera1.dinogym.ui.workout.LoggedSet
+import io.github.pierorivera1.dinogym.ui.workout.WorkoutRules
 import io.github.pierorivera1.dinogym.ui.workout.NextExerciseUi
 import io.github.pierorivera1.dinogym.ui.workout.RestActions
 import io.github.pierorivera1.dinogym.ui.workout.RestScreen
@@ -109,6 +113,41 @@ class WorkoutFlowScreenshotTest {
     @Test
     fun endSheetNightEnglish() = capture("flow_end_en_night", ThemeMode.NIGHT) {
         WorkoutScreen(SampleData.workout(spanish = false).copy(sheet = WorkoutSheet.End), WorkoutActions.None)
+    }
+
+    // Decision 131 (mock `WorkoutFixes.dc.html`): the exercise list, the end of the workout, UNDO.
+
+    @Test
+    fun exerciseListNightEnglish() = capture("flow_exercise_list_en_night", ThemeMode.NIGHT) {
+        WorkoutScreen(SampleData.workout(spanish = false).copy(sheet = WorkoutSheet.ExerciseList), WorkoutActions.None)
+    }
+
+    @Test
+    @Config(qualifiers = SPANISH)
+    fun exerciseListDaySpanish() = capture("flow_exercise_list_es_day", ThemeMode.DAY) {
+        WorkoutScreen(SampleData.workout(spanish = true).copy(sheet = WorkoutSheet.ExerciseList), WorkoutActions.None)
+    }
+
+    @Test
+    fun allDoneNightEnglish() = capture("flow_all_done_en_night", ThemeMode.NIGHT) {
+        WorkoutScreen(SampleData.allDone(spanish = false), WorkoutActions.None)
+    }
+
+    @Test
+    @Config(qualifiers = SPANISH)
+    fun allDoneDaySpanish() = capture("flow_all_done_es_day", ThemeMode.DAY) {
+        WorkoutScreen(SampleData.allDone(spanish = true), WorkoutActions.None)
+    }
+
+    @Test
+    fun restUndoNightEnglish() = capture("flow_rest_undo_en_night", ThemeMode.NIGHT) {
+        RestScreen(SampleData.rest(spanish = false).copy(undo = SampleData.loggedSet(spanish = false)), RestActions.None)
+    }
+
+    @Test
+    @Config(qualifiers = SPANISH)
+    fun restUndoDaySpanish() = capture("flow_rest_undo_es_day", ThemeMode.DAY) {
+        RestScreen(SampleData.rest(spanish = true).copy(undo = SampleData.loggedSet(spanish = true)), RestActions.None)
     }
 
     @Test
@@ -272,6 +311,58 @@ private object SampleData {
         ),
         next = NextExerciseUi(if (spanish) "Curl inverso" else "Reverse curl", 2, 25, 25, ExerciseKind.REPS),
         loggedSetCount = 8,
+        exercises = listRows(spanish, current = 2, logged = listOf(3, 2, 1, 0, 1, 0)),
+    )
+
+    private fun listRows(spanish: Boolean, current: Int, logged: List<Int>): List<ExerciseRowUi> {
+        val names = pullRows(spanish).map { it.name }
+        val targets = listOf(3, 2, 2, 2, 3, 2)
+        val progress = logged.zip(targets) { l, t -> ExerciseProgress(l, t) }
+        val statuses = WorkoutRules.statuses(current, progress)
+        return names.indices.map { ExerciseRowUi(it, names[it], statuses[it], logged[it], targets[it]) }
+    }
+
+    /** The last exercise with both sets done and Reverse curl skipped. */
+    fun allDone(spanish: Boolean) = workout(spanish).copy(
+        elapsedSeconds = 41 * 60 + 55L,
+        position = 5,
+        exercise = ActiveExerciseUi(
+            name = if (spanish) "Curl de bíceps" else "Bicep curl",
+            icon = ExerciseIcon.entries.first { it.name.contains("CURL") },
+            kind = ExerciseKind.REPS,
+            template = null,
+            sets = 2,
+            repMin = 12,
+            repMax = 12,
+            restSeconds = 90,
+            lastTime = listOf(SetValues(12, 14.0), SetValues(12, 14.0)),
+            doneSets = listOf(
+                DoneSetUi(id = "b1", setIndex = 1, reps = 12, weightKg = 14.0, isNewBest = false),
+                DoneSetUi(id = "b2", setIndex = 2, reps = 12, weightKg = 14.0, isNewBest = false),
+            ),
+            nextSetIndex = 3,
+            reps = 12,
+            weightKg = 14.0,
+            preFillSource = PreFill.Source.LAST_SESSION,
+            note = "",
+        ),
+        next = null,
+        exercises = listRows(spanish, current = 5, logged = listOf(3, 2, 2, 0, 3, 2)),
+        isAllDone = true,
+        nextUnfinished = null,
+    )
+
+    fun loggedSet(spanish: Boolean) = LoggedSet(
+        sessionId = "s",
+        setId = "s1",
+        exerciseId = "pull",
+        exerciseName = if (spanish) "Dominadas" else "Pull-ups",
+        setIndex = 1,
+        targetSets = 2,
+        reps = 7,
+        weightKg = null,
+        note = null,
+        positionBefore = 2,
     )
 
     fun rest(spanish: Boolean) = RestUiState(
