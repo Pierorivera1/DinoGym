@@ -1,5 +1,6 @@
 package io.github.pierorivera1.dinogym.ui.workout
 
+import io.github.pierorivera1.dinogym.domain.model.SetValues
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Locale
@@ -42,6 +43,23 @@ object WorkoutFormat {
     /** Kilograms without a useless `.0`, with the language's decimal mark: `20`, `22.5`, `22,5`. */
     fun kg(weightKg: Double, locale: Locale): String =
         DecimalFormat("0.##", DecimalFormatSymbols.getInstance(locale)).format(weightKg)
+
+    /**
+     * Last session's sets for "last time …": reps only without weight (`6 · 6`); the weight
+     * once in front when every set used the same one (`60 kg × 8 · 8 · 7`); otherwise each
+     * set with its own (`60 kg × 8 · 62.5 kg × 6`). A weight of 0 counts as none.
+     */
+    fun lastTime(sets: List<SetValues>, locale: Locale): String {
+        val weights = sets.map { it.weightKg?.takeIf { kg -> kg > 0.0 } }
+        val distinct = weights.distinct()
+        return when {
+            distinct.all { it == null } -> sets.joinToString(" · ") { "${it.reps}" }
+            distinct.size == 1 -> "${kg(distinct.single()!!, locale)} kg × " + sets.joinToString(" · ") { "${it.reps}" }
+            else -> sets.zip(weights).joinToString(" · ") { (set, w) ->
+                if (w == null) "${set.reps}" else "${kg(w, locale)} kg × ${set.reps}"
+            }
+        }
+    }
 
     /** Splits seconds into whole minutes and the remaining seconds, for spoken durations. */
     fun minutesAndSeconds(totalSeconds: Int): Pair<Int, Int> =

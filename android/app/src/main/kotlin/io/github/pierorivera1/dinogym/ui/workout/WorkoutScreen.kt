@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.pierorivera1.dinogym.R
 import io.github.pierorivera1.dinogym.domain.model.ExerciseKind
+import io.github.pierorivera1.dinogym.domain.rules.PreFill
 import io.github.pierorivera1.dinogym.ui.components.ActiveSetCard
 import io.github.pierorivera1.dinogym.ui.components.DangerIconButton
 import io.github.pierorivera1.dinogym.ui.components.ExerciseTile
@@ -159,7 +160,8 @@ private fun targetLine(exercise: ActiveExerciseUi): String {
     val reps = pluralStringResource(R.plurals.workout_reps, exercise.repMax, WorkoutFormat.reps(exercise.repMin, exercise.repMax))
     val target = stringResource(R.string.workout_target, sets, reps)
     if (exercise.kind == ExerciseKind.SHOW_ONLY || exercise.lastTime.isEmpty()) return target
-    return "$target · " + stringResource(R.string.workout_last_time, exercise.lastTime.joinToString(" · "))
+    val locale = LocalConfiguration.current.locales[0]
+    return "$target · " + stringResource(R.string.workout_last_time, WorkoutFormat.lastTime(exercise.lastTime, locale))
 }
 
 @Composable
@@ -182,8 +184,11 @@ private fun ActiveSet(exercise: ActiveExerciseUi, actions: WorkoutActions) {
     val locale = LocalConfiguration.current.locales[0]
     val footer = when {
         exercise.note.isNotBlank() -> stringResource(R.string.workout_note_preview, exercise.note)
-        exercise.preFilledFromHistory -> stringResource(R.string.workout_prefilled)
-        else -> stringResource(R.string.workout_prefilled_target)
+        else -> when (exercise.preFillSource) {
+            PreFill.Source.LAST_SESSION -> stringResource(R.string.workout_prefilled)
+            PreFill.Source.EARLIER_SET -> stringResource(R.string.workout_prefilled_earlier_set)
+            PreFill.Source.TARGET -> stringResource(R.string.workout_prefilled_target)
+        }
     }
     ActiveSetCard(
         title = stringResource(R.string.workout_set_of, exercise.nextSetIndex, exercise.sets),

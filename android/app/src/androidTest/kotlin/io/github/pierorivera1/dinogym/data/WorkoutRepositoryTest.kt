@@ -117,10 +117,10 @@ class WorkoutRepositoryTest {
 
         t.workouts.startSession(program.program.id, pushId)
         val pushDips = t.workouts.observeActiveWorkout().first()!!.exercises.first { it.exercise.id == dips }
-        assertEquals(SetValues(13, null), pushDips.preFill(1))
-        assertEquals(SetValues(12, null), pushDips.preFill(2))
+        assertEquals(SetValues(13, null), pushDips.preFill(1).values)
+        assertEquals(SetValues(12, null), pushDips.preFill(2).values)
         // A fourth set repeats the last set of last time.
-        assertEquals(SetValues(11, null), pushDips.preFill(4))
+        assertEquals(SetValues(11, null), pushDips.preFill(4).values)
         // Bests count every routine: 13 (Push) is still the best after 9 (Upper).
         assertEquals(13, pushDips.previousBest!!.reps)
         assertTrue(pushDips.isNewBest(14, null))
@@ -131,7 +131,7 @@ class WorkoutRepositoryTest {
     fun preFillWithoutHistoryUsesTheTarget() = runTest {
         t.workouts.startSession(program.program.id, upperId)
         val first = t.workouts.observeActiveWorkout().first()!!.exercises.first()
-        assertEquals(SetValues(first.routineExercise.repMin, null), first.preFill(1))
+        assertEquals(SetValues(first.routineExercise.repMin, null), first.preFill(1).values)
         assertNull(first.previousBest)
         assertFalse(first.isNewBest(100, null))
     }

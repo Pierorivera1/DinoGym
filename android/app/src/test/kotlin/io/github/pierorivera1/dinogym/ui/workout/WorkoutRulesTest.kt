@@ -1,5 +1,6 @@
 package io.github.pierorivera1.dinogym.ui.workout
 
+import io.github.pierorivera1.dinogym.domain.model.SetValues
 import io.github.pierorivera1.dinogym.ui.navigation.RestRoute
 import io.github.pierorivera1.dinogym.ui.navigation.WorkoutRoute
 import io.github.pierorivera1.dinogym.ui.navigation.resumeScreens
@@ -75,5 +76,18 @@ class WorkoutRulesTest {
         assertEquals(emptyList<Any>(), resumeScreens(workoutInProgress = false, restRunning = true))
         assertEquals(listOf(WorkoutRoute), resumeScreens(workoutInProgress = true, restRunning = false))
         assertEquals(listOf(WorkoutRoute, RestRoute), resumeScreens(workoutInProgress = true, restRunning = true))
+    }
+
+    @Test
+    fun `last time shows reps, and the weight once when every set used it`() {
+        val en = Locale.ENGLISH
+        assertEquals("6 · 6", WorkoutFormat.lastTime(listOf(SetValues(6, null), SetValues(6, null)), en))
+        assertEquals("6 · 6", WorkoutFormat.lastTime(listOf(SetValues(6, 0.0), SetValues(6, 0.0)), en))
+        assertEquals("60 kg × 8 · 8 · 7", WorkoutFormat.lastTime(listOf(SetValues(8, 60.0), SetValues(8, 60.0), SetValues(7, 60.0)), en))
+        assertEquals(
+            "60 kg × 8 · 62.5 kg × 6 · 5",
+            WorkoutFormat.lastTime(listOf(SetValues(8, 60.0), SetValues(6, 62.5), SetValues(5, null)), en),
+        )
+        assertEquals("22,5 kg × 10", WorkoutFormat.lastTime(listOf(SetValues(10, 22.5)), Locale.forLanguageTag("es")))
     }
 }
