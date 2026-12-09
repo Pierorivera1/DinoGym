@@ -78,7 +78,7 @@ As of 2026-11-21. Remove an item when it is done or decided, and record decision
 - [ ] On staging: a full 500-row push finishes well inside the Lambda's 10 s timeout, and a 3,000-row first upload is not throttled (10 requests a second, decision 67). The emulator cannot show either (decisions 86–87)
 
 - [ ] A second phone or a reinstall that signs in gets two copies of the seeded program, since every install seeds it with new ids (decision 90). Delete one by hand, or give seed rows fixed ids
-- [ ] On a phone: Back handling in a workout, the notification permission prompt, the rest alarm and its sound with the screen off, resume after the app is killed, the scroll picker. None of these can be checked on the laptop
+- [ ] On a phone: Back handling in a workout, the notification permission prompt, the rest alarm and its sound with the screen off, the in-app rest-over vibration and sound in each ringer mode, the LOG SET and NEW BEST haptics, resume after the app is killed, the scroll picker. None of these can be checked on the laptop
 - [ ] On a phone, for the Exercises screens: drag to reorder, keyboard and focus, and that edits reach the database
 - [ ] On a phone, for task 22: `+ NEW` → a starter → it opens in the program editor, Back closes the sheet, the new program syncs. In Spanish, the compact cycle strip cuts `TREN SUPERIOR` to `TREN SUPE` (also on program cards); shorter routine names or a two-line cell would fix it
 - [ ] Starter exercises without a fitting icon use the generic one (deadlifts, leg curls, calf raises, flies, extensions); draw icons for them (decision 92)

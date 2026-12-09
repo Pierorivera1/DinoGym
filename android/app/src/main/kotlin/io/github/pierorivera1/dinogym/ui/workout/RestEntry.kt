@@ -47,7 +47,7 @@ fun RestEntry(
             when (event) {
                 is WorkoutEvent.Finished -> finished(event.sessionId)
                 WorkoutEvent.Exit -> exit()
-                WorkoutEvent.OpenRest -> Unit
+                WorkoutEvent.OpenRest, is WorkoutEvent.SetLogged -> Unit
             }
         }
     }

@@ -12,7 +12,7 @@ import javax.inject.Singleton
  * Registered once in `DinoGymApp`.
  *
  * The rest timer uses it to skip the "rest over" notification while the app is visible,
- * because the rest screen shows the end itself. In a process started just to deliver the
+ * because the rest screen shows the end itself and [RestAlert] vibrates and sounds instead. In a process started just to deliver the
  * alarm, nothing has started, so the count is 0 and the notification is posted.
  *
  * Rejected: `ProcessLifecycleOwner`, which does the same but needs the lifecycle-process

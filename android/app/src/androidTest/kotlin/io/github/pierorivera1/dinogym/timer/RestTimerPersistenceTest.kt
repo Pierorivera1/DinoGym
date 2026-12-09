@@ -38,6 +38,7 @@ class RestTimerPersistenceTest {
         alarm = RestAlarm(context),
         notifier = RestNotifier(context),
         appVisibility = AppVisibility(),
+        alert = {},
         clock = Clock.systemUTC(),
         scope = scope,
     )

@@ -23,8 +23,11 @@ import kotlinx.coroutines.launch
 import java.time.Clock
 import javax.inject.Inject
 
-/** One-off navigation requests from the workout ViewModels to the screen. */
+/** One-off requests from the workout ViewModels to the screen: navigation and haptics. */
 sealed interface WorkoutEvent {
+    /** A set was saved: a confirm haptic, a stronger one when set 1 earned NEW BEST (decision 125). */
+    data class SetLogged(val newBest: Boolean) : WorkoutEvent
+
     /** A rest started: show the rest timer. */
     data object OpenRest : WorkoutEvent
 
@@ -114,9 +117,12 @@ class WorkoutViewModel @Inject constructor(
         if (busy) return
         busy = true
         val values = WorkoutStateMapper.currentValues(w, ex, draft.value)
+        // The same rule as the NEW BEST tag on set 1 of the logged sets list.
+        val newBest = ex.loggedSets.isEmpty() && ex.isNewBest(values.reps, values.weightKg)
         viewModelScope.launch {
             try {
                 workoutRepository.logSet(w.session.id, ex.exercise.id, values.reps, values.weightKg, note.value.trim().ifEmpty { null })
+                eventChannel.send(WorkoutEvent.SetLogged(newBest))
                 draft.value = null
                 note.value = ""
                 val move = WorkoutRules.afterLog(ex.loggedSets.size + 1, ex.routineExercise.sets, w.session.currentPosition, w.exercises.size)
