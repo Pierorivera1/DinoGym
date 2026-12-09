@@ -17,7 +17,6 @@ import io.github.pierorivera1.dinogym.domain.model.RoutineExercise
 import io.github.pierorivera1.dinogym.domain.model.Session
 import io.github.pierorivera1.dinogym.domain.model.SetEntry
 import io.github.pierorivera1.dinogym.domain.model.SetOneResult
-import io.github.pierorivera1.dinogym.domain.model.SetValues
 import io.github.pierorivera1.dinogym.domain.rules.CycleRules
 import io.github.pierorivera1.dinogym.domain.rules.PreFill
 import io.github.pierorivera1.dinogym.domain.rules.SetOneBests
@@ -43,9 +42,9 @@ data class WorkoutExercise(
     /** Set 1 of this exercise in every earlier finished session, oldest first. */
     val setOneHistory: List<SetOneResult>,
 ) {
-    /** The values to pre-fill for set [setIndex] (1-based), per the pre-fill rule. */
-    fun preFill(setIndex: Int): SetValues =
-        PreFill.valuesFor(setIndex, lastSessionSets, routineExercise.repMin)
+    /** The values to pre-fill for set [setIndex] (1-based) and where they came from, per the pre-fill rule. */
+    fun preFill(setIndex: Int): PreFill.Result =
+        PreFill.valuesFor(setIndex, lastSessionSets, loggedSets, routineExercise.repMin)
 
     /** The best set 1 before this session, or null with no history. */
     val previousBest: SetOneResult? get() = SetOneBests.bests(setOneHistory).lastOrNull()

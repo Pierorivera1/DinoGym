@@ -21,6 +21,7 @@
     <string name="workout_set_of">SET %1$d OF %2$d</string>
     <string name="workout_prefilled">Pre-filled from last session</string>
     <string name="workout_prefilled_target">Pre-filled from the routine target</string>
+    <string name="workout_prefilled_earlier_set">Copied from the set before</string>
     <string name="workout_note_preview">Note: %1$s</string>
     <string name="workout_show_only">Not logged. Do it, then tap DONE.</string>
     <string name="workout_next_finish">Finish workout</string>

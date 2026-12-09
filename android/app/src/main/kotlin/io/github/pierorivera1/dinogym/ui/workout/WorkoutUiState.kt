@@ -4,6 +4,8 @@ import io.github.pierorivera1.dinogym.data.repository.ActiveWorkout
 import io.github.pierorivera1.dinogym.data.repository.WorkoutExercise
 import io.github.pierorivera1.dinogym.domain.model.ExerciseIcon
 import io.github.pierorivera1.dinogym.domain.model.ExerciseKind
+import io.github.pierorivera1.dinogym.domain.model.SetValues
+import io.github.pierorivera1.dinogym.domain.rules.PreFill
 
 /** Everything the active exercise screen shows. Built by [WorkoutStateMapper]. */
 data class WorkoutUiState(
@@ -32,8 +34,8 @@ data class ActiveExerciseUi(
     val repMin: Int,
     val repMax: Int,
     val restSeconds: Int,
-    /** Last session's reps per set, for "last time 6 · 6". Empty with no history. */
-    val lastTime: List<Int>,
+    /** Last session's sets in order, for "last time 6 · 6" or "last time 60 kg × 8 · 8". Empty with no history. */
+    val lastTime: List<SetValues>,
     val doneSets: List<DoneSetUi>,
     /** 1-based number of the set being logged. */
     val nextSetIndex: Int,
@@ -41,8 +43,8 @@ data class ActiveExerciseUi(
     val reps: Int,
     /** The weight in the stepper, or null when the weight field is hidden (decision 26). */
     val weightKg: Double?,
-    /** True when the stepper values come from the last session, false from the routine target. */
-    val preFilledFromHistory: Boolean,
+    /** Where the stepper values came from: the last session, the set before, or the routine target. */
+    val preFillSource: PreFill.Source,
     /** A note typed for the set being logged. */
     val note: String,
 )
@@ -126,7 +128,7 @@ object WorkoutStateMapper {
             repMin = ex.routineExercise.repMin,
             repMax = ex.routineExercise.repMax,
             restSeconds = ex.routineExercise.restSeconds,
-            lastTime = ex.lastSessionSets.sortedBy { it.setIndex }.map { it.reps },
+            lastTime = ex.lastSessionSets.sortedBy { it.setIndex }.map { SetValues(it.reps, it.weightKg) },
             doneSets = ex.loggedSets.map { set ->
                 DoneSetUi(
                     id = set.id,
@@ -139,15 +141,15 @@ object WorkoutStateMapper {
             nextSetIndex = nextSetIndex,
             reps = values.reps,
             weightKg = values.weightKg,
-            preFilledFromHistory = ex.lastSessionSets.isNotEmpty(),
+            preFillSource = ex.preFill(nextSetIndex).source,
             note = note,
         )
     }
 
     /**
      * The values in the steppers for the set being logged: the user's [draft] if it is for
-     * this exercise and set, else the pre-fill. The weight is null when its field is hidden,
-     * and 0 when shown with no history.
+     * this exercise and set, else the pre-fill ([PreFill]). The weight is null when its field
+     * is hidden, and 0 when shown with no value to copy.
      */
     fun currentValues(workout: ActiveWorkout, ex: WorkoutExercise, draft: SetDraft?): SetDraft {
         val setIndex = ex.loggedSets.size + 1
@@ -155,7 +157,7 @@ object WorkoutStateMapper {
         if (draft != null && draft.exerciseId == ex.exercise.id && draft.setIndex == setIndex) {
             return draft.copy(weightKg = if (showsWeight) draft.weightKg ?: 0.0 else null)
         }
-        val preFill = ex.preFill(setIndex)
+        val preFill = ex.preFill(setIndex).values
         return SetDraft(
             exerciseId = ex.exercise.id,
             setIndex = setIndex,

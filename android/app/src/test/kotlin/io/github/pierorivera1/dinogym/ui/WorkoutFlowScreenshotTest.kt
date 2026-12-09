@@ -6,6 +6,8 @@ import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.pierorivera1.dinogym.domain.model.ExerciseIcon
 import io.github.pierorivera1.dinogym.domain.model.ExerciseKind
+import io.github.pierorivera1.dinogym.domain.model.SetValues
+import io.github.pierorivera1.dinogym.domain.rules.PreFill
 import io.github.pierorivera1.dinogym.ui.components.BottomTab
 import io.github.pierorivera1.dinogym.ui.home.CycleCell
 import io.github.pierorivera1.dinogym.ui.home.HomeExerciseRow
@@ -31,6 +33,7 @@ import io.github.pierorivera1.dinogym.ui.workout.WorkoutActions
 import io.github.pierorivera1.dinogym.ui.workout.WorkoutScreen
 import io.github.pierorivera1.dinogym.ui.workout.WorkoutSheet
 import io.github.pierorivera1.dinogym.ui.workout.WorkoutUiState
+import java.time.LocalDate
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,7 +41,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.time.LocalDate
 
 /**
  * Renders the workout flow screens (Home, active exercise, rest picker, rest timer, summary)
@@ -219,12 +221,12 @@ private object SampleData {
             repMin = 6,
             repMax = 6,
             restSeconds = 150,
-            lastTime = listOf(6, 6),
+            lastTime = listOf(SetValues(6, null), SetValues(6, null)),
             doneSets = listOf(DoneSetUi(id = "s1", setIndex = 1, reps = 7, weightKg = null, isNewBest = true)),
             nextSetIndex = 2,
             reps = 6,
             weightKg = null,
-            preFilledFromHistory = true,
+            preFillSource = PreFill.Source.LAST_SESSION,
             note = "",
         ),
         next = NextExerciseUi(if (spanish) "Curl inverso" else "Reverse curl", 2, 25, 25, ExerciseKind.REPS),

@@ -21,6 +21,7 @@
     <string name="workout_set_of">SERIE %1$d DE %2$d</string>
     <string name="workout_prefilled">Copiado del último entreno</string>
     <string name="workout_prefilled_target">Copiado del objetivo de la rutina</string>
+    <string name="workout_prefilled_earlier_set">Copiado de la serie anterior</string>
     <string name="workout_note_preview">Nota: %1$s</string>
     <string name="workout_show_only">No se registra. Hazlo y toca HECHO.</string>
     <string name="workout_next_finish">Terminar entreno</string>
