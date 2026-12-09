@@ -2,6 +2,7 @@ package io.github.pierorivera1.dinogym.data.sync
 
 import androidx.room3.withReadTransaction
 import androidx.room3.withWriteTransaction
+import io.github.pierorivera1.dinogym.BuildConfig
 import io.github.pierorivera1.dinogym.api.DinoGymApi
 import io.github.pierorivera1.dinogym.api.models.ChangeSet
 import io.github.pierorivera1.dinogym.api.models.SyncTable
@@ -25,6 +26,8 @@ data class LocalSyncState(
     val lastSyncedAt: Long? = null,
     /** The last sync ended in an error (not just offline). Cleared by the next success. */
     val failed: Boolean = false,
+    /** Pending rows the server refused (decision 126); part of [pending]. */
+    val refused: Int = 0,
 )
 
 /**
@@ -32,10 +35,20 @@ data class LocalSyncState(
  * in-memory fake; [RoomSyncLocalStore] is the real one (its SQL is checked in androidTest).
  */
 interface SyncLocalStore {
-    /** Every pending row, parents first. A snapshot: rows changed later are not in it. */
+    /**
+     * Every pending row, parents first, except refused ones ([refuse]). A snapshot: rows
+     * changed later are not in it.
+     */
     suspend fun pendingRows(): List<PendingRow>
 
-    /** The newest pending change's `seq`, 0 when nothing waits. */
+    /**
+     * The server refused these rows on their own (a 400, decision 126). They stay pending but
+     * [pendingRows] leaves them out until they change again, another account starts, or the
+     * app is updated.
+     */
+    suspend fun refuse(rows: List<PendingRow>)
+
+    /** The newest pending change's `seq`, refused rows included; 0 when nothing waits. */
     suspend fun latestPending(): Long
 
     /** Moves on every synced write; null when nothing waits. */
@@ -54,6 +67,7 @@ interface SyncLocalStore {
      * never, every row is marked pending (the whole history is uploaded), the cursor goes back
      * to 0 and the sync status is cleared; returns true. The same account again: nothing
      * changes, so pending changes from before a sign-out still go up; returns false.
+     * Either way, refused rows are tried again when this is a new app version (decision 126).
      */
     suspend fun startAccount(userId: String): Boolean
 
@@ -73,7 +87,11 @@ class RoomSyncLocalStore @Inject constructor(
     private val flags: LocalFlagDao = db.localFlagDao()
 
     override suspend fun pendingRows(): List<PendingRow> = db.withReadTransaction {
-        val seqs = dao.pendingEntries().associate { (it.tableName to it.rowId) to it.seq }
+        // A refused entry stays left out while its seq is the one refused; an edit gives it a new seq.
+        val refused = dao.refusedFlags().associate { it.key to it.value.toLongOrNull() }
+        val seqs = dao.pendingEntries()
+            .filter { refused[refusedKey(it.tableName, it.rowId)]?.let { at -> it.seq <= at } != true }
+            .associate { (it.tableName to it.rowId) to it.seq }
         val rows: List<SyncRow> = buildList {
             dao.pendingPrograms().forEach { add(ProgramRow(it)) }
             dao.pendingRoutines().forEach { add(RoutineRow(it)) }
@@ -89,6 +107,12 @@ class RoomSyncLocalStore @Inject constructor(
             .sortedWith(compareBy({ TABLE_ORDER.indexOf(it.row.ref.table) }, { it.seq }))
     }
 
+    override suspend fun refuse(rows: List<PendingRow>) {
+        db.withWriteTransaction {
+            rows.forEach { flags.put(LocalFlagEntity(refusedKey(it.row.ref.table.value, it.row.ref.id), it.seq.toString())) }
+        }
+    }
+
     override suspend fun latestPending(): Long = dao.latestPending() ?: 0
 
     override fun observeLatestPending(): Flow<Long?> = dao.observeLatestPending()
@@ -96,6 +120,7 @@ class RoomSyncLocalStore @Inject constructor(
     override suspend fun clearPushed(rows: List<PendingRow>) {
         db.withWriteTransaction {
             rows.forEach { dao.clearPushed(it.row.ref.table.value, it.row.ref.id, it.seq) }
+            dao.pruneRefused()
         }
     }
 
@@ -109,7 +134,14 @@ class RoomSyncLocalStore @Inject constructor(
         }
 
     override suspend fun startAccount(userId: String): Boolean = db.withWriteTransaction {
+        // A new app version may fix what the server refused, so refused rows get another try.
+        val version = BuildConfig.VERSION_CODE.toString()
+        if (flags.get(KEY_REFUSED_VERSION) != version) {
+            dao.clearRefused()
+            flags.put(LocalFlagEntity(KEY_REFUSED_VERSION, version))
+        }
         if (flags.get(KEY_USER) == userId) return@withWriteTransaction false
+        dao.clearRefused()
         dao.markAllPrograms()
         dao.markAllRoutines()
         dao.markAllExercises()
@@ -142,7 +174,8 @@ class RoomSyncLocalStore @Inject constructor(
         dao.observePendingCount(),
         flags.observe(KEY_LAST_SUCCESS),
         flags.observe(KEY_LAST_ERROR),
-    ) { pending, last, error -> LocalSyncState(pending, last?.toLongOrNull(), error != null) }
+        dao.observeRefusedCount(),
+    ) { pending, last, error, refused -> LocalSyncState(pending, last?.toLongOrNull(), error != null, refused) }
 
     /** The database side of [PageApplier]; only used inside [applyPage]'s transaction. */
     private inner class RoomApplyTarget : ApplyTarget {
@@ -193,5 +226,9 @@ class RoomSyncLocalStore @Inject constructor(
         const val KEY_CURSOR = "sync_cursor"
         const val KEY_LAST_SUCCESS = "sync_last_success_at"
         const val KEY_LAST_ERROR = "sync_last_error"
+        const val KEY_REFUSED_VERSION = "sync_refused_app_version"
+
+        /** `sync_refused/<table>/<id>` → the refused `seq`; the prefix is [SyncDao]'s too. */
+        fun refusedKey(table: String, id: String) = "sync_refused/$table/$id"
     }
 }

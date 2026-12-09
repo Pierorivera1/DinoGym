@@ -8,6 +8,8 @@ import dagger.hilt.components.SingletonComponent
 import io.github.pierorivera1.dinogym.api.DinoGymApi
 import io.github.pierorivera1.dinogym.api.apis.SharesApi
 import io.github.pierorivera1.dinogym.api.apis.SyncApi
+import io.github.pierorivera1.dinogym.crash.CrashlyticsErrorReporter
+import io.github.pierorivera1.dinogym.crash.ErrorReporter
 import io.github.pierorivera1.dinogym.data.sync.ConnectivityNetworkMonitor
 import io.github.pierorivera1.dinogym.data.sync.DefaultSyncStatus
 import io.github.pierorivera1.dinogym.data.sync.NetworkMonitor
@@ -33,6 +35,10 @@ abstract class SyncModule {
 
     @Binds
     abstract fun bindStatus(status: DefaultSyncStatus): SyncStatus
+
+    /** Sync is the only caller so far: refused rows and unexpected errors (decision 126). */
+    @Binds
+    abstract fun bindErrorReporter(reporter: CrashlyticsErrorReporter): ErrorReporter
 
     companion object {
         @Provides

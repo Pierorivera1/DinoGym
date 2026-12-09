@@ -16,6 +16,7 @@
     <string name="account_signed_in_note">Tus entrenos se guardan en este celular y en tu cuenta. Se sincronizan solos cuando hay conexión.</string>
     <string name="account_offline_note">Se sincronizan solos cuando vuelvas a tener conexión.</string>
     <string name="account_failed_note">DinoGym lo vuelve a intentar solo. Tus entrenos están a salvo en este celular.</string>
+    <string name="account_refused_note">El servidor no aceptó algunos cambios. Se quedan en este celular y se envían de nuevo cuando los edites o actualices DinoGym.</string>
     <string name="account_sync_now">SINCRONIZAR</string>
     <string name="account_sign_out">CERRAR SESIÓN</string>
 
@@ -32,6 +33,11 @@
         <item quantity="one">· %d cambio en espera</item>
         <item quantity="many">· %d cambios en espera</item>
         <item quantity="other">· %d cambios en espera</item>
+    </plurals>
+    <plurals name="sync_changes_refused">
+        <item quantity="one">· %d cambio no aceptado</item>
+        <item quantity="many">· %d cambios no aceptados</item>
+        <item quantity="other">· %d cambios no aceptados</item>
     </plurals>
 
     <string name="account_sign_out_title">¿CERRAR SESIÓN?</string>

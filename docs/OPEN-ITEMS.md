@@ -26,6 +26,7 @@ As of 2026-11-21. Remove an item when it is done or decided, and record decision
 - [x] The owner opens both dashboards and sees data in the request, latency and logs panels (2026-11-22)
 - [x] Prove an alert email arrives: **Test** on `dinogym-prod-email` reached the owner's inbox (2026-11-22)
 - [ ] Prod's alerts cannot see a Lambda that fails before telemetry starts (a missing SSM parameter, a crash at cold start) or one that times out: neither sends spans. A CloudWatch alarm on the Lambda `Errors` metric would; not added (decision 121)
+- [ ] Sync refusals (decision 126) are checked with JVM tests only: try a refused row against the AWS Emulator or staging, and see a non-fatal in Crashlytics. A single row over the size limit (`413` alone) still stops every push; not handled
 - [ ] The API's `http_server_request_duration_seconds` is now read by nothing in our dashboards (decision 121). Drop it with a view, or keep it for Grafana's own Application Observability pages
 - [ ] Before 2027-02-01: the Grafana token expires; make a new one or stop deploying Grafana changes
 - [x] Pull request 3: Crashlytics in the app (decision 120)

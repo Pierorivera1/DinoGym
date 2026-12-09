@@ -4,6 +4,8 @@ import io.github.pierorivera1.dinogym.api.DinoGymApi
 import io.github.pierorivera1.dinogym.api.apis.SyncApi
 import io.github.pierorivera1.dinogym.api.infrastructure.HttpResponse
 import io.github.pierorivera1.dinogym.api.models.PushResult
+import io.github.pierorivera1.dinogym.crash.ErrorReporter
+import io.github.pierorivera1.dinogym.crash.NonFatal
 import io.github.pierorivera1.dinogym.data.account.AccessTokenResult
 import io.github.pierorivera1.dinogym.data.account.SessionManager
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,7 +21,10 @@ import kotlin.coroutines.cancellation.CancellationException
 
 /** How one sync run ended. The worker turns it into WorkManager's result. */
 sealed interface SyncOutcome {
-    /** Pushed and pulled. [moreWaiting]: rows changed while it ran, so run again soon. */
+    /**
+     * Pushed and pulled. [moreWaiting]: rows changed while it ran, so run again soon. Rows the
+     * server refused this run are set aside ([SyncLocalStore.refuse]) and do not stop it.
+     */
     data class Synced(val moreWaiting: Boolean) : SyncOutcome
 
     /** The server could not be reached. Nothing is lost; try again later. */
@@ -31,17 +36,22 @@ sealed interface SyncOutcome {
     /** Nobody is signed in, or the session ended during the run. Stop until the next sign-in. */
     data object SignedOut : SyncOutcome
 
-    /** A refusal a retry will not fix (400, a second 401, a row too big). Reported, not retried now. */
+    /** A refusal a retry will not fix (a second 401, a row too big, another 4xx). Reported, not retried now. */
     data class Failed(val code: String) : SyncOutcome
 }
 
 /**
  * Pushes this phone's pending rows, then pulls everything newer than the cursor
- * (decisions 51, 62, 86-89). One run at a time ([mutex]); WorkManager decides when.
+ * (decisions 51, 62, 86-89, 126). One run at a time ([mutex]); WorkManager decides when.
  *
  * Push: the pending snapshot is split by [PushBatcher]. Per row, `accepted` and `stale` clear
  * the pending entry, `rejected` (a clock far ahead) keeps it for a later run without looping.
- * A 413 splits the batch in two and tries again.
+ * A 413 splits the batch in two and tries again. So does a 400 (the contract check refused
+ * something in the batch), down to single rows: a row refused on its own is set aside with
+ * [SyncLocalStore.refuse] and reported, and the rest go up (decision 126).
+ *
+ * A push that fails still lets the pull run, unless the phone is offline or the session is
+ * gone; the run then reports the push's failure.
  *
  * Pull: pages of [PULL_LIMIT] until `hasMore` is false, each applied with its cursor in one
  * transaction. Rows already applied (the cursor waits 30 s, decision 86) apply as ties.
@@ -54,6 +64,7 @@ class SyncEngine @Inject constructor(
     private val sessions: SessionManager,
     private val local: SyncLocalStore,
     private val clock: Clock,
+    private val reporter: ErrorReporter,
 ) {
     private val mutex = Mutex()
     private val _running = MutableStateFlow(false)
@@ -68,8 +79,10 @@ class SyncEngine @Inject constructor(
                 run()
             } catch (e: CancellationException) {
                 throw e
-            } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
-                // A body that does not match the contract, or a database error: a bug, reported.
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                // A body that does not match the contract, or a database error: a bug, reported
+                // without its message, which could quote row contents (decision 120).
+                reporter.report(NonFatal("sync run failed", e))
                 SyncOutcome.Failed("unexpected")
             }
             when (outcome) {
@@ -86,16 +99,32 @@ class SyncEngine @Inject constructor(
 
     private suspend fun run(): SyncOutcome {
         val auth = Auth()
-        val pending = local.pendingRows()
-        val snapshot = pending.maxOfOrNull { it.seq } ?: 0
-        push(pending, auth)?.let { return it }
-        pull(auth)?.let { return it }
-        return SyncOutcome.Synced(moreWaiting = local.latestPending() > snapshot)
+        // Read before the rows, and over refused ones too: a refused row never asks for another run.
+        val snapshot = local.latestPending()
+        val pushed = push(local.pendingRows(), auth)
+        // Offline or signed out, a pull cannot work either. Any other push failure (a 5xx, a 4xx)
+        // must not also stop this phone receiving other devices' changes.
+        if (pushed == SyncOutcome.Offline || pushed == SyncOutcome.SignedOut || pushed == UNAUTHORIZED_OUTCOME) {
+            return pushed
+        }
+        val pulled = pull(auth)
+        return pushed ?: pulled ?: SyncOutcome.Synced(moreWaiting = local.latestPending() > snapshot)
     }
 
-    /** Null when every batch got an answer; otherwise why the run stops. */
+    /** Null when every batch got an answer; otherwise why the push stopped. */
     private suspend fun push(pending: List<PendingRow>, auth: Auth): SyncOutcome? {
         val queue = ArrayDeque(PushBatcher.split(pending) { sizeOf(it) })
+        val refused = mutableListOf<RowRef>()
+        val outcome = pushBatches(queue, auth, refused)
+        if (refused.isNotEmpty()) {
+            // Tables and a count only, never ids or contents (decision 120).
+            val tables = refused.groupingBy { it.table.value }.eachCount().toSortedMap()
+            reporter.report(NonFatal("sync push refused ${refused.size} row(s): $tables"))
+        }
+        return outcome
+    }
+
+    private suspend fun pushBatches(queue: ArrayDeque<List<PendingRow>>, auth: Auth, refused: MutableList<RowRef>): SyncOutcome? {
         while (queue.isNotEmpty()) {
             val batch = queue.removeFirst()
             val response = when (val call = auth.call { api.pushChanges(batch.map { it.row }.toChangeSet()) }) {
@@ -112,9 +141,14 @@ class SyncEngine @Inject constructor(
                         },
                     )
                 }
-                response.status == PAYLOAD_TOO_LARGE && batch.size > 1 -> {
+                (response.status == PAYLOAD_TOO_LARGE || response.status == BAD_REQUEST) && batch.size > 1 -> {
                     queue.addFirst(batch.subList(batch.size / 2, batch.size))
                     queue.addFirst(batch.subList(0, batch.size / 2))
+                }
+                // One row the contract check refuses: set aside, so it no longer blocks the queue.
+                response.status == BAD_REQUEST -> {
+                    local.refuse(batch)
+                    refused += batch.map { it.row.ref }
                 }
                 else -> return failure(response.status, "push")
             }
@@ -165,7 +199,7 @@ class SyncEngine @Inject constructor(
             token = first
             val response = send(first, request) ?: return Call.Stop(SyncOutcome.Offline)
             if (response.status != UNAUTHORIZED) return Call.Done(response)
-            if (refreshed) return Call.Stop(SyncOutcome.Failed("unauthorized"))
+            if (refreshed) return Call.Stop(UNAUTHORIZED_OUTCOME)
             refreshed = true
             val second = when (val result = sessions.accessToken(rejected = first)) {
                 is AccessTokenResult.Token -> result.value
@@ -174,7 +208,7 @@ class SyncEngine @Inject constructor(
             }
             token = second
             val retried = send(second, request) ?: return Call.Stop(SyncOutcome.Offline)
-            return if (retried.status == UNAUTHORIZED) Call.Stop(SyncOutcome.Failed("unauthorized")) else Call.Done(retried)
+            return if (retried.status == UNAUTHORIZED) Call.Stop(UNAUTHORIZED_OUTCOME) else Call.Done(retried)
         }
 
         /** Null when the request failed on the network; a sync call is safe to repeat later. */
@@ -191,6 +225,8 @@ class SyncEngine @Inject constructor(
     companion object {
         /** Rows per pull page; the server allows up to 1000 (decision 62). */
         const val PULL_LIMIT = 1000
+        private val UNAUTHORIZED_OUTCOME = SyncOutcome.Failed("unauthorized")
+        private const val BAD_REQUEST = 400
         private const val UNAUTHORIZED = 401
         private const val PAYLOAD_TOO_LARGE = 413
         private const val TOO_MANY_REQUESTS = 429

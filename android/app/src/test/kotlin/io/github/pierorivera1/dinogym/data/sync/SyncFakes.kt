@@ -1,5 +1,7 @@
 package io.github.pierorivera1.dinogym.data.sync
 
+import io.github.pierorivera1.dinogym.crash.ErrorReporter
+import io.github.pierorivera1.dinogym.crash.NonFatal
 import io.github.pierorivera1.dinogym.data.local.ExerciseEntity
 import io.github.pierorivera1.dinogym.data.local.ProgramEntity
 import io.github.pierorivera1.dinogym.data.local.RoutineEntity
@@ -20,6 +22,9 @@ class FakeSyncLocalStore : SyncLocalStore {
     val rows = LinkedHashMap<RowRef, SyncRow>()
     val pending = LinkedHashMap<RowRef, Long>()
     val inbox = LinkedHashMap<RowRef, SyncRow>()
+
+    /** Refused rows and the seq refused, like the Room store's `sync_refused/` flags. */
+    val refused = LinkedHashMap<RowRef, Long>()
     var cursorValue = 0L
     var userId: String? = null
     private var seq = 0L
@@ -34,13 +39,21 @@ class FakeSyncLocalStore : SyncLocalStore {
     }
 
     private fun changed() {
-        stateFlow.value = stateFlow.value.copy(pending = pending.size)
+        stateFlow.value = stateFlow.value.copy(pending = pending.size, refused = pending.count { (ref, s) -> isRefused(ref, s) })
         latest.value = pending.values.maxOrNull()
     }
 
+    private fun isRefused(ref: RowRef, seq: Long) = refused[ref]?.let { seq <= it } == true
+
     override suspend fun pendingRows(): List<PendingRow> =
-        pending.map { (ref, s) -> PendingRow(rows.getValue(ref), s) }
+        pending.filter { (ref, s) -> !isRefused(ref, s) }
+            .map { (ref, s) -> PendingRow(rows.getValue(ref), s) }
             .sortedWith(compareBy({ TABLE_ORDER.indexOf(it.row.ref.table) }, { it.seq }))
+
+    override suspend fun refuse(rows: List<PendingRow>) {
+        rows.forEach { refused[it.row.ref] = it.seq }
+        changed()
+    }
 
     override suspend fun latestPending(): Long = pending.values.maxOrNull() ?: 0
 
@@ -64,6 +77,7 @@ class FakeSyncLocalStore : SyncLocalStore {
         if (this.userId == userId) return false
         rows.keys.forEach { pending[it] = ++seq }
         inbox.clear()
+        refused.clear()
         cursorValue = 0
         stateFlow.value = LocalSyncState(pending = pending.size)
         this.userId = userId
@@ -102,6 +116,12 @@ class FakeSyncLocalStore : SyncLocalStore {
             inbox.remove(ref)
         }
     }
+}
+
+/** What the engine reported, in order. */
+class FakeErrorReporter : ErrorReporter {
+    val reports = mutableListOf<NonFatal>()
+    override fun report(error: NonFatal) { reports += error }
 }
 
 /** The scheduler's calls, in order. */

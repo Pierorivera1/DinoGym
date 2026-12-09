@@ -39,6 +39,12 @@ sealed interface SyncRowState {
 
     /** The last run failed; it tries again on its own. */
     data class Failed(val pending: Int) : SyncRowState
+
+    /**
+     * The server refused some rows (decision 126): "Sync failed · 1 change refused". Everything
+     * else syncs; those go up again once edited or after an app update.
+     */
+    data class Refused(val refused: Int) : SyncRowState
 }
 
 /** The ACCOUNT section of Settings (mock `Account.dc.html`). */
@@ -159,6 +165,7 @@ class AccountViewModel @Inject constructor(
                 snapshot.running -> SyncRowState.Syncing
                 !snapshot.online -> SyncRowState.Offline(pending)
                 snapshot.local.failed -> SyncRowState.Failed(pending)
+                snapshot.local.refused > 0 -> SyncRowState.Refused(snapshot.local.refused)
                 pending > 0 || last == null -> SyncRowState.Waiting(pending)
                 else -> SyncRowState.Synced(((now - last) / 60_000).coerceAtLeast(0))
             }

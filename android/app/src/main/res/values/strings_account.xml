@@ -19,6 +19,8 @@
     <string name="account_signed_in_note">Your workouts are saved on this phone and in your account. They sync on their own when you are online.</string>
     <string name="account_offline_note">They sync on their own when you are back online.</string>
     <string name="account_failed_note">DinoGym tries again on its own. Your workouts are safe on this phone.</string>
+    <!-- Decision 126: the server refused some rows; everything else syncs. -->
+    <string name="account_refused_note">The server did not accept some changes. They stay on this phone and are sent again when you edit them or update DinoGym.</string>
     <string name="account_sync_now">SYNC NOW</string>
     <string name="account_sign_out">SIGN OUT</string>
 
@@ -35,6 +37,10 @@
     <plurals name="sync_changes_waiting">
         <item quantity="one">· %d change waiting</item>
         <item quantity="other">· %d changes waiting</item>
+    </plurals>
+    <plurals name="sync_changes_refused">
+        <item quantity="one">· %d change not accepted</item>
+        <item quantity="other">· %d changes not accepted</item>
     </plurals>
 
     <!-- Sign-out dialog. -->

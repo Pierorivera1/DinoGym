@@ -52,7 +52,7 @@ Every table uses a text UUID primary key plus `updatedAt` and a nullable `delete
 | `weigh_in` | measuredAt, weightKg (database version 2, decision 49) |
 | `preference` | key (primary key instead of a UUID), value. Synced user settings such as the goal weight |
 
-- `local_flag` is one extra, local-only table (key, value). It records that the first-run seed has run (decision 40) and, since task 21, the sync cursor, the account the phone last synced with and the last sync result. It is never synced.
+- `local_flag` is one extra, local-only table (key, value). It records that the first-run seed has run (decision 40) and, since task 21, the sync cursor, the account the phone last synced with, the last sync result and rows the server refused (decision 126). It is never synced.
 - `sync_pending` (seq, tableName, rowId) and `sync_inbox` (tableName, rowId, json) are local-only sync tables (database version 3, decisions 88–89). Triggers on the nine synced tables fill `sync_pending`.
 - A workout in progress is a `session` with no `endedAt`. Sets are written as they are logged, so a workout survives the app being killed, as in version 1.
 - Completing, skipping or marking a rest day done moves `program.currentStep` on (decision 29).
@@ -62,14 +62,14 @@ Every table uses a text UUID primary key plus `updatedAt` and a nullable `delete
 
 ### Sync (task 21)
 
-Decisions 51, 62, 86–91. Offline first: no screen waits on sync, and everything works signed out.
+Decisions 51, 62, 86–91, 126. Offline first: no screen waits on sync, and everything works signed out.
 
 1. **Tracking.** Every insert or update of a synced row fires a trigger that writes `(table, id)` with a new `seq` into `sync_pending`. Theme (DataStore) and `local_flag` never sync.
 2. **When.** `SyncController` follows the signed-in user. Signed in: a periodic run every 6 hours, a run 60 s after any change, and one right after sign-in and on SYNC NOW (WorkManager unique works, network required). Signed out: all cancelled; pending marks stay.
 3. **Account.** The first sign-in, or a different account than last time, marks every row pending and resets the cursor to 0, so the whole history goes up.
-4. **Push.** Pending rows, parents first, in batches of ≤ 500 rows and ≈ 900 KB. `accepted`/`stale` clear the entry if it was not changed again since; `rejected` stays for a later run.
+4. **Push.** Pending rows, parents first, in batches of ≤ 500 rows and ≈ 900 KB. `accepted`/`stale` clear the entry if it was not changed again since; `rejected` stays for a later run. A `413` or a `400` splits the batch in half and tries again; a row refused on its own (`400`) stays pending but is set aside with a `local_flag` key `sync_refused/<table>/<id>` until it is edited, another account signs in or the app is updated (decision 126).
 5. **Pull.** Pages of 1000 from the stored cursor until `hasMore` is false. Each page and its cursor commit in one transaction; rows apply parents first by the merge rule (newer `updatedAt` wins, deletion wins a tie); a row whose parent has not arrived waits in `sync_inbox`.
-6. **Errors.** 401 → refresh once and retry once; offline, 429, 5xx → retry later with backoff; 400 or a second 401 → "Sync failed" until a later run works.
+6. **Errors.** 401 → refresh once and retry once; offline, 429, 5xx → retry later with backoff; a second 401 or another 4xx → "Sync failed" until a later run works; refused rows → "Sync failed · N changes not accepted". A failed push still lets the pull run, except offline or without a session. Unexpected exceptions and refused rows go to Crashlytics as non-fatals, without ids or contents (decision 126).
 
 Code: `data/sync/` (engine, rules, Room store, scheduling), `data/local/SyncTracking.kt` and `SyncDao.kt`, the sync row in `ui/settings/AccountSection.kt`.
 
