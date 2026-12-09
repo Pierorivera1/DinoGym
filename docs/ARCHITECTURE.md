@@ -25,7 +25,7 @@ io.github.pierorivera1.dinogym
 ├── data/       Room database, DAOs, repositories, first-run seed data;
 │               account/: sign-in, the encrypted session and token refresh (task 20)
 │               sync/: change tracking, push and pull, WorkManager scheduling (task 21)
-├── timer/      rest timer: end time, countdown notification and alarm (decision 42)
+├── timer/      rest timer: end time, countdown notification, alarm, in-app alert (decisions 42, 125)
 └── ui/
     ├── theme/      DinoTheme tokens, fonts, shapes (from DESIGN.md)
     ├── components/ buttons, text box, stat bar, stepper, cursor, bottom bar, icons

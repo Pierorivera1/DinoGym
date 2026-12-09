@@ -26,6 +26,7 @@ import javax.inject.Singleton
  * ticks in the background:
  * - the system's notification chronometer shows the countdown ([RestNotifier]);
  * - an exact alarm wakes the app at the end ([RestAlarm] → [RestOverReceiver]);
+ * - at the end, the app vibrates and sounds itself if it is on screen ([RestAlert]);
  * - the state is saved in DataStore, so a rest survives the app being killed.
  *
  * The rest screen observes [state] and works out the remaining time with [RestCountdown].
@@ -37,6 +38,7 @@ class RestTimer @Inject constructor(
     private val alarm: RestAlarm,
     private val notifier: RestNotifier,
     private val appVisibility: AppVisibility,
+    private val alert: RestAlert,
     private val clock: Clock,
     @ApplicationScope private val scope: CoroutineScope,
 ) {
@@ -119,8 +121,9 @@ class RestTimer @Inject constructor(
     }
 
     /**
-     * Called by [RestOverReceiver] when the alarm fires. Clears the rest and, unless the app
-     * is on screen (the rest screen shows the end itself), posts "rest over" with sound.
+     * Called by [RestOverReceiver] when the alarm fires. Clears the rest and posts "rest over"
+     * with sound; or, when the app is on screen, removes the countdown and alerts in the app
+     * instead (decision 125), so a phone left on the bench still buzzes.
      */
     internal suspend fun onRestOver(nextLabel: String) {
         val current = _state.value
@@ -128,8 +131,10 @@ class RestTimer @Inject constructor(
         if (current != null && !RestCountdown.isExpired(current, now())) return
         changedSinceLaunch = true
         _state.compareAndSet(current, null)
-        if (appVisibility.isVisible) notifier.cancelRunning() else notifier.showRestOver(nextLabel)
+        val visible = appVisibility.isVisible
+        if (visible) notifier.cancelRunning() else notifier.showRestOver(nextLabel)
         persist()
+        if (visible) alert.restOver()
     }
 
     private fun apply(rest: RestTimerState) {

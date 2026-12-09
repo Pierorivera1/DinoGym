@@ -117,10 +117,12 @@ class RestNotifier @Inject constructor(
         return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
     }
 
-    private companion object {
-        const val CHANNEL_RUNNING = "rest_running"
+    internal companion object {
+        private const val CHANNEL_RUNNING = "rest_running"
+
+        /** Also read by [DeviceRestAlert], so the user's settings for it apply in the app too. */
         const val CHANNEL_OVER = "rest_over"
-        const val ID_RUNNING = 1001
-        const val ID_OVER = 1002
+        private const val ID_RUNNING = 1001
+        private const val ID_OVER = 1002
     }
 }
