@@ -8,9 +8,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalView
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.pierorivera1.dinogym.timer.RestCountdown
 
 /**
- * The active exercise as a navigation entry: connects [WorkoutViewModel] to [WorkoutScreen],
+ * The active exercise as a navigation entry: connects [WorkoutViewModel] to [WorkoutScreen].
+ * [onOpenRest] opens the full rest screen when the rest box's time is tapped; [onExit] goes
+ * Home (after a discard, or BACK TO APP with the workout still open). It also
  * turns its events into navigation and haptics, and makes system Back act like ✕ (or close a sheet),
  * so a workout is never left by accident.
  */
@@ -31,7 +34,6 @@ fun WorkoutEntry(
         viewModel.events.collect { event ->
             when (event) {
                 is WorkoutEvent.SetLogged -> view.setLoggedHaptic(event.newBest)
-                WorkoutEvent.OpenRest -> openRest()
                 is WorkoutEvent.Finished -> finished(event.sessionId)
                 WorkoutEvent.Exit -> exit()
             }
@@ -66,6 +68,14 @@ fun WorkoutEntry(
             onFinishWorkout = viewModel::finishWorkout,
             onUndo = viewModel::undo,
             onUndoTimeout = viewModel::undoTimedOut,
+            onRestMinus = { viewModel.addRestSeconds(-RestCountdown.STEP_SECONDS) },
+            onRestPlus = { viewModel.addRestSeconds(RestCountdown.STEP_SECONDS) },
+            onSkipRest = viewModel::skipRest,
+            onOpenRest = { openRest() },
+            onLeave = {
+                viewModel.closeSheet()
+                exit()
+            },
         ),
     )
 }

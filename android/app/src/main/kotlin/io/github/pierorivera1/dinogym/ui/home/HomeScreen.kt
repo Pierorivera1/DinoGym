@@ -1,7 +1,6 @@
 package io.github.pierorivera1.dinogym.ui.home
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,10 +27,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.pierorivera1.dinogym.R
@@ -42,9 +38,7 @@ import io.github.pierorivera1.dinogym.ui.components.PixelIcon
 import io.github.pierorivera1.dinogym.ui.components.PrimaryButton
 import io.github.pierorivera1.dinogym.ui.components.RaisedBox
 import io.github.pierorivera1.dinogym.ui.components.SecondaryButton
-import io.github.pierorivera1.dinogym.ui.components.TextBox
 import io.github.pierorivera1.dinogym.ui.components.dottedTopLine
-import io.github.pierorivera1.dinogym.ui.theme.ArtPixel
 import io.github.pierorivera1.dinogym.ui.theme.DinoTheme
 import io.github.pierorivera1.dinogym.ui.theme.SteppedShape
 import io.github.pierorivera1.dinogym.ui.theme.raised
@@ -55,9 +49,9 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * Home (mock `Home.dc.html`): header with the date and the Settings gear, the mascot's text
- * box, the Up next card (routine, exercises, START and SKIP), the cycle strip and the last
- * workout. Stateless: it draws [state] and reports taps. The bottom bar belongs to the app shell.
+ * Home (mock `Home.dc.html`): header with the date and the Settings gear, the Up next card
+ * (routine, exercises, START and SKIP) and the cycle strip, where tapping a step makes it
+ * today's. Stateless: it draws [state] and reports taps. The bottom bar belongs to the app shell.
  */
 @Composable
 fun HomeScreen(
@@ -67,7 +61,7 @@ fun HomeScreen(
     onRestDone: () -> Unit,
     onEditRoutine: (routineId: String) -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenHistory: () -> Unit,
+    onPickStep: (index: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = DinoTheme.colors
@@ -85,13 +79,13 @@ fun HomeScreen(
         if (state.isLoading) return@Column
 
         val program = state.program
-        TextBox(bubbleText(program), showMascot = true, modifier = Modifier.fillMaxWidth())
-
         if (program != null) {
             UpNext(program, onStart, onSkip, onRestDone, onEditRoutine)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SmallLabel(stringResource(R.string.label_cycle))
-                CycleStrip(cycleItems(program))
+                // A workout in progress keeps its routine: the strip only shows the cycle then.
+                val canPick = (program.next as? HomeNext.Workout)?.inProgress != true
+                CycleStrip(cycleItems(program), onItemClick = if (canPick) onPickStep else null)
             }
         } else {
             Text(
@@ -99,8 +93,8 @@ fun HomeScreen(
                 style = DinoTheme.type.title.copy(fontSize = 32.sp, lineHeight = 36.sp),
                 color = colors.muted,
             )
+            Text(stringResource(R.string.home_bubble_no_program), style = DinoTheme.type.body, color = colors.muted)
         }
-        LastWorkoutRow(state.lastWorkout, locale, onOpenHistory)
     }
 }
 
@@ -288,55 +282,8 @@ private fun CardTitle(text: String) {
 }
 
 @Composable
-private fun LastWorkoutRow(last: LastWorkout?, locale: Locale, onOpenHistory: () -> Unit) {
-    val colors = DinoTheme.colors
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(colors.surface)
-            .border(ArtPixel, colors.surface2)
-            .clickable(enabled = last != null, role = Role.Button, onClick = onOpenHistory)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val value = last?.let { "${it.routineName} · ${shortDate(it.date, locale)}" }
-            ?: stringResource(R.string.home_last_none)
-        Text(
-            buildAnnotatedString {
-                withStyle(SpanStyle(color = colors.muted)) { append(stringResource(R.string.home_last_label)) }
-                append(" ")
-                append(value)
-            },
-            style = DinoTheme.type.body.copy(fontSize = 14.sp),
-            color = colors.outline,
-        )
-        if (last != null) PixelIcon(R.drawable.ic_px_start, colors.muted, scale = 1)
-    }
-}
-
-@Composable
 private fun SmallLabel(text: String, modifier: Modifier = Modifier) {
     Text(text, style = DinoTheme.type.label.copy(fontSize = 13.sp, lineHeight = 16.sp), color = DinoTheme.colors.muted, modifier = modifier)
-}
-
-@Composable
-private fun bubbleText(program: HomeProgram?): String {
-    if (program == null) return stringResource(R.string.home_bubble_no_program)
-    return when (val next = program.next) {
-        is HomeNext.Workout -> when {
-            next.inProgress -> stringResource(R.string.home_bubble_resume, next.routineName)
-            next.lastSetOne != null -> stringResource(
-                R.string.home_bubble_next_with_last,
-                next.routineName,
-                next.lastSetOne.reps,
-                next.lastSetOne.exerciseName.lowercase(LocalConfiguration.current.locales[0]),
-            )
-            else -> stringResource(R.string.home_bubble_next, next.routineName)
-        }
-        is HomeNext.RestDay -> stringResource(R.string.home_bubble_rest)
-        HomeNext.EmptyCycle -> stringResource(R.string.home_bubble_empty_cycle)
-    }
 }
 
 @Composable

@@ -53,6 +53,8 @@ data class RestActions(
     val onSaveAndFinish: () -> Unit,
     val onDiscard: () -> Unit,
     val onCloseEnd: () -> Unit,
+    /** BACK TO APP in the end sheet. */
+    val onLeave: () -> Unit = {},
     /** UNDO after LOG SET (decision 131), with the set's id. */
     val onUndo: (String) -> Unit = {},
     val onUndoTimeout: (String) -> Unit = {},
@@ -151,7 +153,7 @@ fun RestScreen(state: RestUiState, actions: RestActions, modifier: Modifier = Mo
             )
         }
         if (state.showEndSheet) {
-            EndWorkoutSheet(state.loggedSetCount, actions.onSaveAndFinish, actions.onDiscard, actions.onCloseEnd)
+            EndWorkoutSheet(state.loggedSetCount, actions.onSaveAndFinish, actions.onDiscard, actions.onCloseEnd, actions.onLeave)
         }
     }
 }

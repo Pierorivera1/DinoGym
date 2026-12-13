@@ -97,8 +97,6 @@ fun DinoGymNavigation(appViewModel: AppViewModel = hiltViewModel()) {
                         onWorkoutStarted = { backStack.openWorkout() },
                         onEditRoutine = { backStack.add(RoutineEditRoute(it)) },
                         onOpenSettings = { if (backStack.last() == HomeRoute) backStack.add(SettingsRoute) },
-                        // On top of Home, so Back returns to Home.
-                        onOpenSession = { if (backStack.last() == HomeRoute) backStack.add(SessionRoute(it)) },
                     )
                 }
                 entry<ProgramsRoute> {

@@ -15,7 +15,6 @@ import io.github.pierorivera1.dinogym.ui.home.HomeNext
 import io.github.pierorivera1.dinogym.ui.home.HomeProgram
 import io.github.pierorivera1.dinogym.ui.home.HomeScreen
 import io.github.pierorivera1.dinogym.ui.home.HomeUiState
-import io.github.pierorivera1.dinogym.ui.home.LastSetOne
 import io.github.pierorivera1.dinogym.ui.home.LastWorkout
 import io.github.pierorivera1.dinogym.ui.theme.DinoTheme
 import io.github.pierorivera1.dinogym.ui.theme.ThemeMode
@@ -209,7 +208,7 @@ class WorkoutFlowScreenshotTest {
     @Composable
     private fun Home(state: HomeUiState) {
         AppShell(tab = BottomTab.HOME, onTabClick = {}, onStartClick = {}) {
-            HomeScreen(state, onStart = {}, onSkip = {}, onRestDone = {}, onEditRoutine = {}, onOpenSettings = {}, onOpenHistory = {})
+            HomeScreen(state, onStart = {}, onSkip = {}, onRestDone = {}, onEditRoutine = {}, onOpenSettings = {}, onPickStep = {})
         }
     }
 
@@ -267,7 +266,6 @@ private object SampleData {
                 routineName = "Pull",
                 exercises = pullRows(spanish),
                 inProgress = false,
-                lastSetOne = LastSetOne(if (spanish) "Dominadas" else "Pull-ups", 6),
             ),
         ),
         lastWorkout = LastWorkout("Lower", LocalDate.of(2026, 11, 14), "s1"),

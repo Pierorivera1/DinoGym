@@ -91,7 +91,7 @@ class ReminderNotifier @Inject constructor(
         val last = history.observeLastFinishedSession().first()
         val routineId = inProgress?.routineId ?: program?.nextStep?.step?.routineId
         val routine = routineId?.let { routines.observeRoutine(it).first() }
-        return HomeStateMapper.map(today, zone, program, inProgress, last, routine, emptyMap())
+        return HomeStateMapper.map(today, zone, program, inProgress, last, routine)
     }
 
     private fun words(notice: ReminderNotice): Pair<String, String> {

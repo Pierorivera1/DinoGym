@@ -188,4 +188,14 @@ class ProgramRepository @Inject constructor(
         val stepCount = programDao.getCycle(programId).size
         programDao.setCurrentStep(programId, CycleRules.advance(program.currentStep, stepCount), clock.millis())
     }
+
+    /**
+     * Makes step [index] the next one, from Home's cycle strip: the user trains whichever
+     * routine they want that day. An index outside the cycle is ignored.
+     */
+    suspend fun moveToStep(programId: String, index: Int) = db.withWriteTransaction {
+        if (programDao.getById(programId) == null) return@withWriteTransaction
+        if (index !in programDao.getCycle(programId).indices) return@withWriteTransaction
+        programDao.setCurrentStep(programId, index, clock.millis())
+    }
 }

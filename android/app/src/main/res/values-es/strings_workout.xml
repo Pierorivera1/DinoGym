@@ -57,6 +57,8 @@
     <string name="end_save">GUARDAR Y TERMINAR</string>
     <string name="end_discard">DESCARTAR</string>
     <string name="end_keep_going">SEGUIR</string>
+    <string name="end_leave">VOLVER A LA APP</string>
+    <string name="end_leave_hint">El entreno sigue abierto. Retómalo desde Inicio.</string>
 
     <string name="rest_next_set">%1$s, serie %2$d de %3$d</string>
 
@@ -68,6 +70,7 @@
 
     <string name="rest_of">de %1$s</string>
     <string name="rest_of_done">de %1$s · serie %2$d de %3$s hecha</string>
+    <string name="cd_rest_open_full">abrir el temporizador en pantalla completa</string>
     <string name="cd_rest_left">Quedan %1$s de descanso</string>
     <string name="rest_bubble">Respira. Sigue: %1$s.</string>
     <string name="rest_bubble_plain">Respira.</string>

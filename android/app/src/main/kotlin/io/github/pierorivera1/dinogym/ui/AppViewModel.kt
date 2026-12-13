@@ -6,7 +6,6 @@ import androidx.navigation3.runtime.NavKey
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.pierorivera1.dinogym.data.repository.WorkoutRepository
 import io.github.pierorivera1.dinogym.data.settings.SettingsRepository
-import io.github.pierorivera1.dinogym.timer.RestTimer
 import io.github.pierorivera1.dinogym.ui.navigation.resumeScreens
 import io.github.pierorivera1.dinogym.ui.theme.ThemeMode
 import kotlinx.coroutines.channels.Channel
@@ -26,7 +25,6 @@ import javax.inject.Inject
 @HiltViewModel
 class AppViewModel @Inject constructor(
     private val workoutRepository: WorkoutRepository,
-    private val restTimer: RestTimer,
     settingsRepository: SettingsRepository,
 ) : ViewModel() {
 
@@ -54,14 +52,13 @@ class AppViewModel @Inject constructor(
 
     /**
      * The screens to reopen at launch so a workout survives a restart (see [resumeScreens]).
-     * Waits for the saved rest to load first. Empty after the first call.
+     * Empty after the first call.
      */
     suspend fun screensToResume(): List<NavKey> {
         if (resumeChecked) return emptyList()
         resumeChecked = true
-        restTimer.awaitRestored()
         val inProgress = workoutRepository.observeInProgressSession().first() != null
-        return resumeScreens(inProgress, restRunning = restTimer.state.value != null)
+        return resumeScreens(inProgress)
     }
 
     /**

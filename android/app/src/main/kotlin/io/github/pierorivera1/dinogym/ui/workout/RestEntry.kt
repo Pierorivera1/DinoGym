@@ -47,7 +47,7 @@ fun RestEntry(
             when (event) {
                 is WorkoutEvent.Finished -> finished(event.sessionId)
                 WorkoutEvent.Exit -> exit()
-                WorkoutEvent.OpenRest, is WorkoutEvent.SetLogged -> Unit
+                is WorkoutEvent.SetLogged -> Unit
             }
         }
     }
@@ -75,6 +75,10 @@ fun RestEntry(
             onSaveAndFinish = viewModel::saveAndFinish,
             onDiscard = viewModel::discard,
             onCloseEnd = viewModel::closeEnd,
+            onLeave = {
+                viewModel.closeEnd()
+                exit()
+            },
             onUndo = viewModel::undo,
             onUndoTimeout = viewModel::undoTimedOut,
         ),

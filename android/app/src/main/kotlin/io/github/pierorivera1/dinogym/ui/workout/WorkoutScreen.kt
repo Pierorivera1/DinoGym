@@ -1,6 +1,7 @@
 package io.github.pierorivera1.dinogym.ui.workout
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -21,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -37,6 +41,7 @@ import io.github.pierorivera1.dinogym.ui.components.ActiveSetCard
 import io.github.pierorivera1.dinogym.ui.components.DangerIconButton
 import io.github.pierorivera1.dinogym.ui.components.ExerciseTile
 import io.github.pierorivera1.dinogym.ui.components.PrimaryButton
+import io.github.pierorivera1.dinogym.ui.components.RaisedBox
 import io.github.pierorivera1.dinogym.ui.components.SecondaryButton
 import io.github.pierorivera1.dinogym.ui.components.SetRow
 import io.github.pierorivera1.dinogym.ui.components.Stepper
@@ -77,6 +82,13 @@ data class WorkoutActions(
     val onFinishWorkout: () -> Unit = {},
     val onUndo: (String) -> Unit = {},
     val onUndoTimeout: (String) -> Unit = {},
+    // The rest box at the bottom: −15s, +15s, SKIP, and tapping the time for the full screen.
+    val onRestMinus: () -> Unit = {},
+    val onRestPlus: () -> Unit = {},
+    val onSkipRest: () -> Unit = {},
+    val onOpenRest: () -> Unit = {},
+    /** BACK TO APP in the end sheet: Home, with the workout still open. */
+    val onLeave: () -> Unit = {},
 ) {
     companion object {
         /** Does nothing: for previews and screenshot tests. */
@@ -87,7 +99,7 @@ data class WorkoutActions(
 /**
  * The active exercise (mock `Workout.dc.html`): top bar with ✕, routine and elapsed time;
  * the `EXERCISE n/N` bar; the exercise; done sets; the active set card; LOG SET; rest time,
- * NOTE and SKIP; the next exercise at the bottom. Sheets (rest picker, note, set edit, end)
+ * NOTE and SKIP; the next exercise at the bottom, or the rest countdown while one runs. Sheets (rest picker, note, set edit, end)
  * draw over it. Stateless: it draws [state] and reports taps through [actions].
  */
 @Composable
@@ -133,9 +145,11 @@ fun WorkoutScreen(state: WorkoutUiState, actions: WorkoutActions, modifier: Modi
             state.undo?.let { set ->
                 LoggedSetUndoBar(set, onUndo = { actions.onUndo(set.setId) }, onTimeout = { actions.onUndoTimeout(set.setId) })
             }
+            // The rest takes the NEXT box's place while it runs.
+            state.rest?.let { RestBox(it, actions) }
             if (ending) {
                 AllDoneAction(state.nextUnfinished, actions.onNextExercise, actions.onFinishWorkout)
-            } else {
+            } else if (state.rest == null) {
                 NextBox(state.next)
             }
         }
@@ -348,6 +362,75 @@ private fun NextBox(next: NextExerciseUi?) {
     }
 }
 
+/**
+ * The running rest in a small box where NEXT goes: `REST 1:23`, −15s, +15s and SKIP.
+ * Tapping the time opens the full rest screen.
+ */
+@Composable
+private fun RestBox(rest: InlineRestUi, actions: WorkoutActions) {
+    val colors = DinoTheme.colors
+    val left = stringResource(R.string.cd_rest_left, spokenDuration(rest.remainingSeconds))
+    val openFull = stringResource(R.string.cd_rest_open_full)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .dottedBorder(colors.muted)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            Modifier
+                .weight(1f)
+                .heightIn(min = 48.dp)
+                .clickable(role = Role.Button, onClickLabel = openFull, onClick = actions.onOpenRest)
+                .clearAndSetSemantics { contentDescription = left },
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.label_rest), style = DinoTheme.type.label, color = colors.muted, maxLines = 1)
+            val timeStyle = DinoTheme.type.numberXl.copy(fontSize = 30.sp, lineHeight = 30.sp)
+            Text(
+                WorkoutFormat.countdown(rest.remainingSeconds),
+                style = timeStyle,
+                color = colors.outline,
+                maxLines = 1,
+                softWrap = false,
+                autoSize = shrinkToFit(timeStyle, min = 18.sp),
+            )
+        }
+        val less = stringResource(R.string.cd_rest_minus)
+        val more = stringResource(R.string.cd_rest_plus)
+        SmallRestButton(stringResource(R.string.rest_minus), less, actions.onRestMinus)
+        SmallRestButton(stringResource(R.string.rest_plus), more, actions.onRestPlus)
+        SmallRestButton(stringResource(R.string.action_skip), null, actions.onSkipRest, primary = true)
+    }
+}
+
+@Composable
+private fun SmallRestButton(text: String, description: String?, onClick: () -> Unit, primary: Boolean = false) {
+    val colors = DinoTheme.colors
+    RaisedBox(
+        onClick = onClick,
+        fill = if (primary) colors.primary else colors.surface,
+        border = if (primary) colors.outline else colors.action,
+        modifier = Modifier
+            .height(48.dp)
+            .widthIn(min = 48.dp)
+            .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier),
+    ) {
+        val style = DinoTheme.type.button.copy(fontSize = 14.sp)
+        Text(
+            text,
+            style = style,
+            color = if (primary) colors.onPrimary else colors.outline,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(horizontal = 8.dp),
+        )
+    }
+}
+
 @Composable
 private fun Sheet(state: WorkoutUiState, actions: WorkoutActions) {
     when (val sheet = state.sheet) {
@@ -367,7 +450,7 @@ private fun Sheet(state: WorkoutUiState, actions: WorkoutActions) {
             onClose = actions.onCloseSheet,
         )
         is WorkoutSheet.Weight -> WeightEntrySheet(sheet, actions.onSaveWeight, actions.onCloseSheet)
-        WorkoutSheet.End -> EndWorkoutSheet(state.loggedSetCount, actions.onSaveAndFinish, actions.onDiscard, actions.onCloseSheet)
+        WorkoutSheet.End -> EndWorkoutSheet(state.loggedSetCount, actions.onSaveAndFinish, actions.onDiscard, actions.onCloseSheet, actions.onLeave)
         WorkoutSheet.ExerciseList -> ExerciseListSheet(state.routineName, state.exercises, actions.onGoTo, actions.onCloseSheet)
     }
 }

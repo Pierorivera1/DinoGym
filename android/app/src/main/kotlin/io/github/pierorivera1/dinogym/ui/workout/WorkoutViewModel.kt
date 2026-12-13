@@ -12,13 +12,17 @@ import io.github.pierorivera1.dinogym.data.repository.WeightStepRepository
 import io.github.pierorivera1.dinogym.data.repository.WorkoutRepository
 import io.github.pierorivera1.dinogym.domain.model.ExerciseKind
 import io.github.pierorivera1.dinogym.domain.rules.SetWeightRules
+import io.github.pierorivera1.dinogym.timer.RestCountdown
 import io.github.pierorivera1.dinogym.timer.RestTimer
+import io.github.pierorivera1.dinogym.timer.RestTimerState
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -29,9 +33,6 @@ import javax.inject.Inject
 sealed interface WorkoutEvent {
     /** A set was saved: a confirm haptic, a stronger one when set 1 earned NEW BEST (decision 125). */
     data class SetLogged(val newBest: Boolean) : WorkoutEvent
-
-    /** A rest started: show the rest timer. */
-    data object OpenRest : WorkoutEvent
 
     /** The workout was saved: show its summary. */
     data class Finished(val sessionId: String) : WorkoutEvent
@@ -87,6 +88,15 @@ class WorkoutViewModel @Inject constructor(
     /** The sheet, the extra set card and the UNDO offer, joined so [state] combines five flows. */
     private val screenExtras = combine(sheet, extraSet, setUndo.offer) { sheet, extra, undo -> Triple(sheet, extra, undo) }
 
+    /** The running rest, after the saved one has loaded at launch. */
+    private val rest: Flow<RestTimerState?> = flow {
+        restTimer.awaitRestored()
+        emitAll(restTimer.state)
+    }
+
+    /** The clock and the rest, joined because one second moves both. */
+    private val time = combine(secondTicker(clock), rest) { now, rest -> now to rest }
+
     private val eventChannel = Channel<WorkoutEvent>(Channel.BUFFERED)
 
     /** Navigation requests; the screen collects them once each. */
@@ -98,13 +108,13 @@ class WorkoutViewModel @Inject constructor(
     /** Set when this screen ends the workout, so the session disappearing is not treated as "gone". */
     private var ending = false
 
-    val state: StateFlow<WorkoutUiState> = combine(load, typed.draftFlow, typed.noteFlow, screenExtras, secondTicker(clock)) { load, draft, note, extras, now ->
+    val state: StateFlow<WorkoutUiState> = combine(load, typed.draftFlow, typed.noteFlow, screenExtras, time) { load, draft, note, extras, (now, rest) ->
         when (load) {
             is WorkoutLoad.Ready -> WorkoutStateMapper.map(
                 load.workout, now, draft, note, extras.first,
                 weightSteps = load.weightSteps, weightHint = load.weightHint,
                 extraSet = extras.second, undo = extras.third,
-            )
+            ).copy(rest = inlineRest(rest, now))
             else -> WorkoutUiState(isLoading = true)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WorkoutUiState())
@@ -171,8 +181,8 @@ class WorkoutViewModel @Inject constructor(
     /**
      * LOG SET: writes the set, then rests (unless the rest is 0:00 or the workout stays on a
      * complete exercise), moving to the next exercise that is not done once this one has all
-     * its sets. After the last one it stays, for FINISH WORKOUT (decision 131). UNDO is offered
-     * on the rest screen, or here when no rest starts.
+     * its sets. After the last one it stays, for FINISH WORKOUT (decision 131). The rest shows
+     * in the small box at the bottom of this screen, with UNDO above it.
      */
     fun logSet() {
         val w = workout ?: return
@@ -209,8 +219,8 @@ class WorkoutViewModel @Inject constructor(
             if (next != position) workoutRepository.setCurrentPosition(w.session.id, next)
             val rest = ex.routineExercise.restSeconds
             if (rest > 0 && WorkoutRules.restsAfterLog(position, next, progress)) {
+                // The rest runs in the small box at the bottom of this screen, not on its own screen.
                 restTimer.start(rest, nextLabel(w, next, progress[next].logged + 1))
-                eventChannel.send(WorkoutEvent.OpenRest)
             }
         }
     }
@@ -319,6 +329,12 @@ class WorkoutViewModel @Inject constructor(
     }
 
     /** The ✕, and system Back. */
+    /** −15s / +15s in the rest box. */
+    fun addRestSeconds(delta: Int) = restTimer.addSeconds(delta)
+
+    /** SKIP in the rest box. */
+    fun skipRest() = restTimer.cancel()
+
     fun requestEnd() {
         sheet.value = WorkoutSheet.End
     }
@@ -363,4 +379,11 @@ class WorkoutViewModel @Inject constructor(
         workoutRepository.finishSession(sessionId)
         eventChannel.send(WorkoutEvent.Finished(sessionId))
     }
+}
+
+/** The rest box's state: null with no rest, or once it reaches 0:00 (the alarm then alerts and clears it). */
+internal fun inlineRest(rest: RestTimerState?, nowMillis: Long): InlineRestUi? {
+    rest ?: return null
+    val remaining = RestCountdown.remainingSeconds(rest.endsAtMillis, nowMillis)
+    return if (remaining > 0) InlineRestUi(remaining, rest.totalSeconds) else null
 }
