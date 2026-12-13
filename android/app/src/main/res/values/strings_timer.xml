@@ -6,7 +6,6 @@
     <string name="timer_channel_over">Rest over</string>
     <string name="timer_channel_over_description">Sounds and vibrates when a rest ends.</string>
 
-    <string name="timer_notification_running">Rest: next up %1$s</string>
     <string name="timer_notification_running_plain">Rest</string>
     <string name="timer_notification_over">Rest over. Next: %1$s</string>
     <string name="timer_notification_over_plain">Rest over</string>

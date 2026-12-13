@@ -35,6 +35,12 @@ object WorkoutFormat {
     }
 
     /** The big rest countdown, always two-digit minutes: `01:48`. */
+    /** "45m" or "4h 10m", for time trained in a week. */
+    fun hoursMinutes(totalMinutes: Long): String {
+        val minutes = totalMinutes.coerceAtLeast(0)
+        return if (minutes < 60) "${minutes}m" else "${minutes / 60}h ${minutes % 60}m"
+    }
+
     fun countdown(totalSeconds: Int): String {
         val s = totalSeconds.coerceAtLeast(0)
         return "%02d:%02d".format(Locale.ROOT, s / 60, s % 60)

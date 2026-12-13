@@ -5,10 +5,6 @@
     <string name="cd_settings">Settings</string>
 
     <!-- The mascot's text box. %1$s is the routine name, %2$d the reps, %3$s the exercise. -->
-    <string name="home_bubble_next">%1$s day is up next.</string>
-    <string name="home_bubble_next_with_last">%1$s day is up next. Last time you did %2$d %3$s on set 1.</string>
-    <string name="home_bubble_resume">Your %1$s workout is still open. Pick up where you left off.</string>
-    <string name="home_bubble_rest">Rest day. Recover, then mark it done.</string>
     <string name="home_bubble_empty_cycle">This program has no steps yet. Add routines in Programs.</string>
     <string name="home_bubble_no_program">There is no active program. Choose one in Programs.</string>
 
@@ -28,12 +24,13 @@
     <string name="home_start">START %1$s</string>
     <string name="home_resume">RESUME %1$s</string>
     <string name="home_rest_title">REST DAY</string>
-    <string name="home_rest_then">Then: %1$s</string>
     <string name="home_rest_done">REST DONE</string>
+    <string name="home_rest_hint">Recover today. Tap a day in the cycle to train something else.</string>
+    <string name="home_rest_after">AFTER REST · %1$s</string>
+    <string name="home_this_week">THIS WEEK</string>
+    <string name="home_week_workouts">WORKOUTS</string>
     <string name="home_no_program_title">NO PROGRAM</string>
 
     <string name="home_cycle_rest" translatable="false">ZZZ</string>
     <string name="cd_cycle_rest">Rest day</string>
-    <string name="home_last_label">Last workout:</string>
-    <string name="home_last_none">none yet</string>
 </resources>

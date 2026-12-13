@@ -1,7 +1,7 @@
 package io.github.pierorivera1.dinogym.ui.workout
 
 import io.github.pierorivera1.dinogym.domain.model.SetValues
-import io.github.pierorivera1.dinogym.ui.navigation.RestRoute
+import io.github.pierorivera1.dinogym.timer.RestTimerState
 import io.github.pierorivera1.dinogym.ui.navigation.WorkoutRoute
 import io.github.pierorivera1.dinogym.ui.navigation.resumeScreens
 import org.junit.Assert.assertEquals
@@ -131,10 +131,9 @@ class WorkoutRulesTest {
     }
 
     @Test
-    fun `launch reopens the workout and a running rest`() {
-        assertEquals(emptyList<Any>(), resumeScreens(workoutInProgress = false, restRunning = true))
-        assertEquals(listOf(WorkoutRoute), resumeScreens(workoutInProgress = true, restRunning = false))
-        assertEquals(listOf(WorkoutRoute, RestRoute), resumeScreens(workoutInProgress = true, restRunning = true))
+    fun `launch reopens the workout in progress`() {
+        assertEquals(emptyList<Any>(), resumeScreens(workoutInProgress = false))
+        assertEquals(listOf(WorkoutRoute), resumeScreens(workoutInProgress = true))
     }
 
     @Test
@@ -148,5 +147,13 @@ class WorkoutRulesTest {
             WorkoutFormat.lastTime(listOf(SetValues(8, 60.0), SetValues(6, 62.5), SetValues(5, null)), en),
         )
         assertEquals("22,5 kg × 10", WorkoutFormat.lastTime(listOf(SetValues(10, 22.5)), Locale.forLanguageTag("es")))
+    }
+
+    @Test
+    fun `the rest box shows a running rest and hides at 0 00`() {
+        val rest = RestTimerState(endsAtMillis = 90_000, totalSeconds = 120, nextLabel = "")
+        assertNull(inlineRest(null, 0))
+        assertEquals(InlineRestUi(remainingSeconds = 60, totalSeconds = 120), inlineRest(rest, 30_000))
+        assertNull(inlineRest(rest, 90_000))
     }
 }

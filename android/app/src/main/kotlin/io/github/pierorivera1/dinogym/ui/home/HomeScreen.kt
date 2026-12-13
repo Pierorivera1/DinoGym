@@ -1,7 +1,6 @@
 package io.github.pierorivera1.dinogym.ui.home
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -28,10 +28,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.pierorivera1.dinogym.R
@@ -42,22 +39,22 @@ import io.github.pierorivera1.dinogym.ui.components.PixelIcon
 import io.github.pierorivera1.dinogym.ui.components.PrimaryButton
 import io.github.pierorivera1.dinogym.ui.components.RaisedBox
 import io.github.pierorivera1.dinogym.ui.components.SecondaryButton
-import io.github.pierorivera1.dinogym.ui.components.TextBox
 import io.github.pierorivera1.dinogym.ui.components.dottedTopLine
-import io.github.pierorivera1.dinogym.ui.theme.ArtPixel
 import io.github.pierorivera1.dinogym.ui.theme.DinoTheme
 import io.github.pierorivera1.dinogym.ui.theme.SteppedShape
 import io.github.pierorivera1.dinogym.ui.theme.raised
 import io.github.pierorivera1.dinogym.ui.theme.steppedBorder
+import io.github.pierorivera1.dinogym.ui.workout.StatPanel
 import io.github.pierorivera1.dinogym.ui.workout.WorkoutFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * Home (mock `Home.dc.html`): header with the date and the Settings gear, the mascot's text
- * box, the Up next card (routine, exercises, START and SKIP), the cycle strip and the last
- * workout. Stateless: it draws [state] and reports taps. The bottom bar belongs to the app shell.
+ * Home (mock `Home.dc.html`, reordered in decision 133): header with the date and the Settings
+ * gear; the cycle strip first, so it never moves when the card below changes height, where
+ * tapping a step makes it today's; the Up next card (routine, exercises, START and SKIP, or the
+ * rest day with a preview of what follows); THIS WEEK. Stateless: it draws [state] and reports taps. The bottom bar belongs to the app shell.
  */
 @Composable
 fun HomeScreen(
@@ -67,7 +64,7 @@ fun HomeScreen(
     onRestDone: () -> Unit,
     onEditRoutine: (routineId: String) -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenHistory: () -> Unit,
+    onPickStep: (index: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = DinoTheme.colors
@@ -85,22 +82,31 @@ fun HomeScreen(
         if (state.isLoading) return@Column
 
         val program = state.program
-        TextBox(bubbleText(program), showMascot = true, modifier = Modifier.fillMaxWidth())
-
         if (program != null) {
-            UpNext(program, onStart, onSkip, onRestDone, onEditRoutine)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SmallLabel(stringResource(R.string.label_cycle))
-                CycleStrip(cycleItems(program))
+                // The program label keeps a 12dp gap and wraps within what is left, so a large font never
+                // runs the two labels together (decision 127).
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    SmallLabel(stringResource(R.string.label_cycle))
+                    SmallLabel(
+                        stringResource(R.string.home_program_step, program.name.uppercase(), program.stepNumber, program.stepCount),
+                        modifier = Modifier.weight(1f, fill = false).padding(start = 12.dp),
+                    )
+                }
+                // A workout in progress keeps its routine: the strip only shows the cycle then.
+                val canPick = (program.next as? HomeNext.Workout)?.inProgress != true
+                CycleStrip(cycleItems(program), onItemClick = if (canPick) onPickStep else null)
             }
+            UpNext(program, onStart, onSkip, onRestDone, onEditRoutine)
+            ThisWeek(state.week)
         } else {
             Text(
                 stringResource(R.string.home_no_program_title),
                 style = DinoTheme.type.title.copy(fontSize = 32.sp, lineHeight = 36.sp),
                 color = colors.muted,
             )
+            Text(stringResource(R.string.home_bubble_no_program), style = DinoTheme.type.body, color = colors.muted)
         }
-        LastWorkoutRow(state.lastWorkout, locale, onOpenHistory)
     }
 }
 
@@ -143,15 +149,7 @@ private fun UpNext(
 ) {
     val colors = DinoTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // The program label keeps a 12dp gap and wraps within what is left, so a large font never
-        // runs the two labels together (decision 127). At the default size it sits where it did.
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            SmallLabel(stringResource(R.string.label_up_next))
-            SmallLabel(
-                stringResource(R.string.home_program_step, program.name.uppercase(), program.stepNumber, program.stepCount),
-                modifier = Modifier.weight(1f, fill = false).padding(start = 12.dp),
-            )
-        }
+        SmallLabel(stringResource(R.string.label_up_next))
         Column(
             Modifier
                 .fillMaxWidth()
@@ -210,8 +208,27 @@ private fun WorkoutCard(
             PixelIcon(R.drawable.ic_px_edit, colors.outline)
         }
     }
+    ExerciseRows(next.exercises, colors.outline)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        val name = next.routineName.uppercase()
+        PrimaryButton(
+            text = stringResource(if (next.inProgress) R.string.home_resume else R.string.home_start, name),
+            onClick = onStart,
+            icon = R.drawable.ic_px_start,
+            modifier = Modifier.weight(1f),
+        )
+        if (!next.inProgress) {
+            SecondaryButton(stringResource(R.string.action_skip), onSkip, Modifier.width(104.dp))
+        }
+    }
+}
+
+/** One dotted row per exercise: name on the left, `sets × reps` (or "not logged") on the right. */
+@Composable
+private fun ExerciseRows(rows: List<HomeExerciseRow>, nameColor: Color) {
+    val colors = DinoTheme.colors
     Column {
-        next.exercises.forEach { row ->
+        rows.forEach { row ->
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -224,7 +241,7 @@ private fun WorkoutCard(
                 Text(
                     row.name,
                     style = DinoTheme.type.body.copy(fontSize = 15.sp, lineHeight = 20.sp),
-                    color = colors.outline,
+                    color = nameColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -241,40 +258,52 @@ private fun WorkoutCard(
             }
         }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        val name = next.routineName.uppercase()
-        PrimaryButton(
-            text = stringResource(if (next.inProgress) R.string.home_resume else R.string.home_start, name),
-            onClick = onStart,
-            icon = R.drawable.ic_px_start,
-            modifier = Modifier.weight(1f),
-        )
-        if (!next.inProgress) {
-            SecondaryButton(stringResource(R.string.action_skip), onSkip, Modifier.width(104.dp))
-        }
-    }
 }
 
+/**
+ * The rest day: what to do today (recover, or tap the cycle to train anyway), a preview of the
+ * routine after it so the day can be planned, and REST DONE (decision 133).
+ */
 @Composable
 private fun RestDayCard(next: HomeNext.RestDay, onRestDone: () -> Unit) {
     val colors = DinoTheme.colors
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        CardTitle(stringResource(R.string.home_rest_title))
-        if (next.followingRoutine != null) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            CardTitle(stringResource(R.string.home_rest_title))
             Text(
-                stringResource(R.string.home_rest_then, next.followingRoutine),
-                style = DinoTheme.type.body.copy(fontSize = 14.sp),
+                stringResource(R.string.home_rest_hint),
+                style = DinoTheme.type.body.copy(fontSize = 14.sp, lineHeight = 19.sp),
                 color = colors.muted,
             )
         }
+        PixelIcon(R.drawable.ic_px_zzz, colors.muted, size = 40.dp)
     }
-    Text(stringResource(R.string.home_cycle_rest), style = DinoTheme.type.title.copy(fontSize = 40.sp, lineHeight = 44.sp), color = colors.muted)
+    if (next.followingRoutine != null) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SmallLabel(stringResource(R.string.home_rest_after, next.followingRoutine.uppercase()))
+            // Muted: a preview, not today's plan.
+            ExerciseRows(next.followingExercises, colors.muted)
+        }
+    }
     PrimaryButton(
         text = stringResource(R.string.home_rest_done),
         onClick = onRestDone,
         icon = R.drawable.ic_px_check,
         modifier = Modifier.fillMaxWidth(),
     )
+}
+
+/** THIS WEEK: workouts, sets and time trained since Monday, so Home is useful on every day. */
+@Composable
+private fun ThisWeek(week: WeekStats) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SmallLabel(stringResource(R.string.home_this_week))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatPanel(stringResource(R.string.home_week_workouts), week.workouts.toString(), Modifier.weight(1f))
+            StatPanel(stringResource(R.string.label_sets), week.sets.toString(), Modifier.weight(1f))
+            StatPanel(stringResource(R.string.label_time), WorkoutFormat.hoursMinutes(week.minutes), Modifier.weight(1f))
+        }
+    }
 }
 
 @Composable
@@ -288,55 +317,8 @@ private fun CardTitle(text: String) {
 }
 
 @Composable
-private fun LastWorkoutRow(last: LastWorkout?, locale: Locale, onOpenHistory: () -> Unit) {
-    val colors = DinoTheme.colors
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(colors.surface)
-            .border(ArtPixel, colors.surface2)
-            .clickable(enabled = last != null, role = Role.Button, onClick = onOpenHistory)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val value = last?.let { "${it.routineName} · ${shortDate(it.date, locale)}" }
-            ?: stringResource(R.string.home_last_none)
-        Text(
-            buildAnnotatedString {
-                withStyle(SpanStyle(color = colors.muted)) { append(stringResource(R.string.home_last_label)) }
-                append(" ")
-                append(value)
-            },
-            style = DinoTheme.type.body.copy(fontSize = 14.sp),
-            color = colors.outline,
-        )
-        if (last != null) PixelIcon(R.drawable.ic_px_start, colors.muted, scale = 1)
-    }
-}
-
-@Composable
 private fun SmallLabel(text: String, modifier: Modifier = Modifier) {
     Text(text, style = DinoTheme.type.label.copy(fontSize = 13.sp, lineHeight = 16.sp), color = DinoTheme.colors.muted, modifier = modifier)
-}
-
-@Composable
-private fun bubbleText(program: HomeProgram?): String {
-    if (program == null) return stringResource(R.string.home_bubble_no_program)
-    return when (val next = program.next) {
-        is HomeNext.Workout -> when {
-            next.inProgress -> stringResource(R.string.home_bubble_resume, next.routineName)
-            next.lastSetOne != null -> stringResource(
-                R.string.home_bubble_next_with_last,
-                next.routineName,
-                next.lastSetOne.reps,
-                next.lastSetOne.exerciseName.lowercase(LocalConfiguration.current.locales[0]),
-            )
-            else -> stringResource(R.string.home_bubble_next, next.routineName)
-        }
-        is HomeNext.RestDay -> stringResource(R.string.home_bubble_rest)
-        HomeNext.EmptyCycle -> stringResource(R.string.home_bubble_empty_cycle)
-    }
 }
 
 @Composable

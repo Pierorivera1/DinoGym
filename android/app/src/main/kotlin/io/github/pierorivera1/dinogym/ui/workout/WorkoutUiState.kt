@@ -29,8 +29,10 @@ data class WorkoutUiState(
     val isAllDone: Boolean = false,
     /** The next exercise that is not done, for NEXT EXERCISE; null shows FINISH WORKOUT. */
     val nextUnfinished: Int? = null,
-    /** The set UNDO is offered for on this screen (no rest was started for it). */
+    /** The set UNDO is offered for after LOG SET. */
     val undo: LoggedSet? = null,
+    /** A rest that is running: it shows in the small box where NEXT goes. */
+    val rest: InlineRestUi? = null,
 ) {
     /** Past the last exercise (after SKIP or DONE on it): only FINISH WORKOUT is left. */
     val isPastEnd: Boolean get() = !isLoading && exerciseCount > 0 && position >= exerciseCount
@@ -38,6 +40,9 @@ data class WorkoutUiState(
     /** Exercises passed with fewer sets than their target. */
     val skipped: List<ExerciseRowUi> get() = exercises.filter { it.status == ExerciseStatus.SKIPPED }
 }
+
+/** The rest countdown on the active exercise screen. */
+data class InlineRestUi(val remainingSeconds: Int, val totalSeconds: Int, val nextName: String = "")
 
 /** ONE MORE SET was tapped on a complete exercise: the card is back for set [setIndex]. */
 data class ExtraSet(val exerciseId: String, val setIndex: Int)

@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
+import android.widget.RemoteViews
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -17,7 +19,7 @@ import javax.inject.Singleton
  * Posts the rest timer's two notifications.
  *
  * - **Running:** silent and ongoing, on a low-importance channel. The system draws the
- *   countdown itself (a chronometer counting down to the end time), so it stays correct
+ *   countdown itself (a large chronometer in a custom view, counting down to the end time), so it stays correct
  *   with the screen off and the app's process dead; the app never updates it per second.
  * - **Rest over:** on a high-importance channel, so it makes a sound and vibrates.
  *
@@ -57,20 +59,30 @@ class RestNotifier @Inject constructor(
         )
     }
 
-    /** Shows (or replaces) the counting-down notification for [rest]. */
+    /**
+     * Shows (or replaces) the counting-down notification for [rest]: the countdown in large
+     * type and the exercise it leads to, nothing else (decision 133).
+     */
     fun showRunning(rest: RestTimerState, nowMillis: Long) {
+        val leftMillis = (rest.endsAtMillis - nowMillis).coerceAtLeast(0)
+        val content = RemoteViews(context.packageName, R.layout.notification_rest).apply {
+            // A Chronometer counts against elapsedRealtime, so its base is "now" in that clock plus what is left.
+            setChronometer(R.id.rest_countdown, SystemClock.elapsedRealtime() + leftMillis, null, true)
+            setChronometerCountDown(R.id.rest_countdown, true)
+            setTextViewText(R.id.rest_exercise, rest.nextLabel)
+        }
         val notification = NotificationCompat.Builder(context, CHANNEL_RUNNING)
             .setSmallIcon(R.drawable.ic_stat_rest)
-            .setContentTitle(withLabel(R.string.timer_notification_running, R.string.timer_notification_running_plain, rest.nextLabel))
+            // The plain title is what the lock screen, a watch and TalkBack get.
+            .setContentTitle(rest.nextLabel.ifBlank { context.getString(R.string.timer_notification_running_plain) })
+            .setCustomContentView(content)
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setContentIntent(openApp())
             .setOngoing(true)
             .setSilent(true)
             .setOnlyAlertOnce(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setShowWhen(true)
-            .setWhen(rest.endsAtMillis)
-            .setUsesChronometer(true)
-            .setChronometerCountDown(true)
+            .setShowWhen(false)
             // Removed at the end time even if the alarm is late, so it never counts below 0:00.
             .setTimeoutAfter((rest.endsAtMillis - nowMillis).coerceAtLeast(1))
             .build()

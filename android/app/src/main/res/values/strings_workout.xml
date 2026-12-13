@@ -57,9 +57,9 @@
     <string name="end_save">SAVE AND FINISH</string>
     <string name="end_discard">DISCARD</string>
     <string name="end_keep_going">KEEP GOING</string>
+    <string name="cd_back_to_app">back to the app, the workout stays open</string>
 
     <!-- What comes next, in the rest notification and the rest screen. -->
-    <string name="rest_next_set">%1$s, set %2$d of %3$d</string>
 
     <!-- Rest time picker. -->
     <string name="picker_title">REST TIME</string>
@@ -71,6 +71,7 @@
     <!-- Rest timer. -->
     <string name="rest_of">of %1$s</string>
     <string name="rest_of_done">of %1$s · set %2$d of %3$s done</string>
+    <string name="cd_rest_open_full">open the rest timer full screen</string>
     <string name="cd_rest_left">%1$s of rest left</string>
     <string name="rest_bubble">Breathe. Up next: %1$s.</string>
     <string name="rest_bubble_plain">Breathe.</string>
@@ -94,4 +95,5 @@
     <string name="summary_vs_last">VS LAST</string>
     <string name="summary_next">Next in your cycle:</string>
     <string name="summary_next_rest">REST</string>
+    <string name="workout_bar_resume">return to the workout</string>
 </resources>

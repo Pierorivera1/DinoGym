@@ -38,30 +38,35 @@ data class DinoColors(
     val teal: Color?,
 )
 
-/** The dark theme. */
+/**
+ * The dark theme, softened in decision 133: a lifted background instead of near-black, text
+ * and borders at about 87% white instead of pure white (less glare and halation), and
+ * desaturated accents, following Material's dark theme guidance. The hard shadow is darker
+ * than the background, so floating things sit on it instead of glowing violet.
+ */
 val NightColors = DinoColors(
     isNight = true,
-    bg = Color(0xFF0C0915),
-    surface = Color(0xFF1C1430),
-    surface2 = Color(0xFF2A1F45),
-    outline = Color(0xFFF4F2F7),
-    muted = Color(0xFFA39BB6),
-    faint = Color(0xFF6E6584),
-    primary = Color(0xFFA98BFF),
-    onPrimary = Color(0xFF0C0915),
-    select = Color(0xFFF5D23A),
-    onSelect = Color(0xFF0C0915),
-    action = Color(0xFFF0A030),
-    danger = Color(0xFFFF4D4D),
-    success = Color(0xFF5CD27A),
-    shadow = Color(0xFF4A3A80),
-    bandHigh = Color.White.copy(alpha = 0.22f),
-    bandLow = Color.Black.copy(alpha = 0.45f),
-    scrim = Color(0xFF0C0915).copy(alpha = 0.78f),
-    bestRow = Color(0xFF5CD27A).copy(alpha = 0.14f),
-    selBg = Color(0xFF1C1430),
-    selBorder = Color(0xFFF5D23A),
-    selText = Color(0xFFF5D23A),
+    bg = Color(0xFF17141F),
+    surface = Color(0xFF221E2C),
+    surface2 = Color(0xFF2F2A3B),
+    outline = Color(0xFFDDD8E4),
+    muted = Color(0xFFA59EB3),
+    faint = Color(0xFF6F6880),
+    primary = Color(0xFFB4A0F0),
+    onPrimary = Color(0xFF17141F),
+    select = Color(0xFFE6CC6E),
+    onSelect = Color(0xFF17141F),
+    action = Color(0xFFDDAE6E),
+    danger = Color(0xFFEC8585),
+    success = Color(0xFF86CC97),
+    shadow = Color(0xFF09070D),
+    bandHigh = Color.White.copy(alpha = 0.12f),
+    bandLow = Color.Black.copy(alpha = 0.30f),
+    scrim = Color(0xFF09070D).copy(alpha = 0.72f),
+    bestRow = Color(0xFF86CC97).copy(alpha = 0.12f),
+    selBg = Color(0xFF221E2C),
+    selBorder = Color(0xFFE6CC6E),
+    selText = Color(0xFFE6CC6E),
     pink = null,
     teal = null,
 )

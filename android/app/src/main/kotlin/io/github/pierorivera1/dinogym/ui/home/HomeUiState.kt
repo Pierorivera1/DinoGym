@@ -5,10 +5,11 @@ import io.github.pierorivera1.dinogym.data.repository.RoutineDetail
 import io.github.pierorivera1.dinogym.data.repository.SessionListItem
 import io.github.pierorivera1.dinogym.domain.model.ExerciseKind
 import io.github.pierorivera1.dinogym.domain.model.Session
-import io.github.pierorivera1.dinogym.domain.model.SetOneResult
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.TemporalAdjusters
 
 /** Everything Home shows. Built by [HomeStateMapper]; the screen only formats it. */
 data class HomeUiState(
@@ -17,7 +18,12 @@ data class HomeUiState(
     /** Null when no program is active: Home shows its empty state. */
     val program: HomeProgram? = null,
     val lastWorkout: LastWorkout? = null,
+    /** Workouts, sets and time since Monday, for the THIS WEEK panels. */
+    val week: WeekStats = WeekStats(),
 )
+
+/** The week from Monday to today: finished workouts, their sets and the minutes trained. */
+data class WeekStats(val workouts: Int = 0, val sets: Int = 0, val minutes: Long = 0)
 
 /** The active program, its cycle and what comes next. */
 data class HomeProgram(
@@ -30,7 +36,7 @@ data class HomeProgram(
     val next: HomeNext,
 )
 
-/** One step of the cycle strip. A null [routineName] is a rest day. */
+/** One step of the cycle strip. A null [routineName] is a rest day. Tapping one makes it today's step. */
 data class CycleCell(val routineName: String?, val isCurrent: Boolean)
 
 /** What the Up next card shows. */
@@ -41,15 +47,19 @@ sealed interface HomeNext {
         val routineName: String,
         val exercises: List<HomeExerciseRow>,
         val inProgress: Boolean,
-        /** The set-1 result the text box mentions, or null with no history. */
-        val lastSetOne: LastSetOne?,
     ) : HomeNext {
         /** Sets to log: show-only items are never logged, so they do not count. */
         val totalSets: Int get() = exercises.filter { it.kind != ExerciseKind.SHOW_ONLY }.sumOf { it.sets }
     }
 
-    /** A rest day. [followingRoutine] is the routine after it, if any. */
-    data class RestDay(val followingRoutine: String?) : HomeNext
+    /**
+     * A rest day. [followingRoutine] is the routine after it, if any, and [followingExercises]
+     * its exercises, previewed on the rest day card.
+     */
+    data class RestDay(
+        val followingRoutine: String?,
+        val followingExercises: List<HomeExerciseRow> = emptyList(),
+    ) : HomeNext
 
     /** The program has no steps. */
     data object EmptyCycle : HomeNext
@@ -65,10 +75,7 @@ data class HomeExerciseRow(
     val template: String?,
 )
 
-/** "Last time you did 6 pull-ups on set 1." */
-data class LastSetOne(val exerciseName: String, val reps: Int)
-
-/** The last finished workout row. Tapping it opens session [sessionId]. */
+/** The last finished workout. Reminders use it to stay quiet on a day already trained. */
 data class LastWorkout(val routineName: String, val date: LocalDate, val sessionId: String)
 
 /**
@@ -83,7 +90,6 @@ object HomeStateMapper {
         inProgress: Session?,
         lastFinished: SessionListItem?,
         routine: RoutineDetail?,
-        lastSetOnes: Map<String, SetOneResult>,
     ): HomeUiState {
         val lastWorkout = lastFinished?.let {
             LastWorkout(it.routineName, Instant.ofEpochMilli(it.session.startedAt).atZone(zone).toLocalDate(), it.session.id)
@@ -98,23 +104,20 @@ object HomeStateMapper {
             routine != null && (inProgress != null || step?.step?.routineId == routine.routine.id) -> HomeNext.Workout(
                 routineId = routine.routine.id,
                 routineName = routine.routine.name,
-                exercises = routine.items.map {
-                    HomeExerciseRow(
-                        name = it.exercise.name,
-                        kind = it.exercise.kind,
-                        sets = it.routineExercise.sets,
-                        repMin = it.routineExercise.repMin,
-                        repMax = it.routineExercise.repMax,
-                        template = it.exercise.template,
-                    )
-                },
+                exercises = rowsOf(routine),
                 inProgress = inProgress != null,
-                lastSetOne = pickLastSetOne(routine, lastSetOnes),
             )
             step == null -> HomeNext.EmptyCycle
-            step.step.isRestDay -> HomeNext.RestDay(
-                followingRoutine = program.cycle.getOrNull((nextIndex + 1) % program.cycle.size)?.routineName,
-            )
+            step.step.isRestDay -> {
+                val following = program.cycle.getOrNull((nextIndex + 1) % program.cycle.size)
+                HomeNext.RestDay(
+                    followingRoutine = following?.routineName,
+                    followingExercises = routine
+                        ?.takeIf { following?.step?.routineId == it.routine.id }
+                        ?.let(::rowsOf)
+                        .orEmpty(),
+                )
+            }
             // The routine of the next step is still loading (or was deleted).
             else -> HomeNext.EmptyCycle
         }
@@ -132,15 +135,25 @@ object HomeStateMapper {
         )
     }
 
-    /**
-     * The exercise the text box talks about: the first plain-reps exercise with a set-1
-     * result (pull-ups on Pull day, since front lever is a template), else the first exercise
-     * with any result. Null when the routine has no history yet.
-     */
-    fun pickLastSetOne(routine: RoutineDetail, lastSetOnes: Map<String, SetOneResult>): LastSetOne? {
-        val withHistory = routine.items.filter { lastSetOnes.containsKey(it.exercise.id) }
-        val pick = withHistory.firstOrNull { it.exercise.kind == ExerciseKind.REPS } ?: withHistory.firstOrNull()
-            ?: return null
-        return LastSetOne(pick.exercise.name, lastSetOnes.getValue(pick.exercise.id).reps)
+    private fun rowsOf(routine: RoutineDetail): List<HomeExerciseRow> = routine.items.map {
+        HomeExerciseRow(
+            name = it.exercise.name,
+            kind = it.exercise.kind,
+            sets = it.routineExercise.sets,
+            repMin = it.routineExercise.repMin,
+            repMax = it.routineExercise.repMax,
+            template = it.exercise.template,
+        )
+    }
+
+    /** The week from Monday to [today] in [zone], from the finished sessions. */
+    fun weekStats(finished: List<SessionListItem>, today: LocalDate, zone: ZoneId): WeekStats {
+        val weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val week = finished.filter {
+            val day = Instant.ofEpochMilli(it.session.startedAt).atZone(zone).toLocalDate()
+            !day.isBefore(weekStart) && !day.isAfter(today)
+        }
+        val millis = week.sumOf { item -> item.session.endedAt?.let { (it - item.session.startedAt).coerceAtLeast(0) } ?: 0L }
+        return WeekStats(workouts = week.size, sets = week.sumOf { it.setCount }, minutes = millis / 60_000)
     }
 }

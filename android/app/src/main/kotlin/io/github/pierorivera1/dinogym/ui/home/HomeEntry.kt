@@ -14,7 +14,6 @@ fun HomeEntry(
     onWorkoutStarted: () -> Unit,
     onEditRoutine: (routineId: String) -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenSession: (sessionId: String) -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -25,7 +24,6 @@ fun HomeEntry(
         onRestDone = viewModel::advance,
         onEditRoutine = onEditRoutine,
         onOpenSettings = onOpenSettings,
-        // The Last workout row opens that session (decision 129).
-        onOpenHistory = { state.lastWorkout?.let { onOpenSession(it.sessionId) } },
+        onPickStep = viewModel::pickStep,
     )
 }

@@ -1,6 +1,7 @@
 package io.github.pierorivera1.dinogym.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,7 +14,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
@@ -36,13 +40,14 @@ data class CycleStripItem(
 /**
  * The program cycle as a row of equal stepped boxes (DESIGN.md "Cycle strip"). The current
  * step uses the selected-state colours and shows the cursor; rest days show `ZZZ` in `muted`.
- * Long names shrink to fit (12sp down to 8sp) instead of wrapping.
+ * Long names shrink to fit (12sp down to 8sp) instead of wrapping. With [onItemClick] each box
+ * is tappable (Home: pick today's step); without it the strip only shows the cycle.
  */
 @Composable
-fun CycleStrip(items: List<CycleStripItem>, modifier: Modifier = Modifier) {
+fun CycleStrip(items: List<CycleStripItem>, modifier: Modifier = Modifier, onItemClick: ((Int) -> Unit)? = null) {
     val colors = DinoTheme.colors
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        items.forEach { item ->
+        items.forEachIndexed { index, item ->
             val text = when {
                 item.isCurrent -> colors.selText
                 item.isRest -> colors.muted
@@ -55,10 +60,15 @@ fun CycleStrip(items: List<CycleStripItem>, modifier: Modifier = Modifier) {
                     .clip(SteppedShape)
                     .background(if (item.isCurrent) colors.selBg else colors.surface)
                     .steppedBorder(if (item.isCurrent) colors.selBorder else colors.surface2)
+                    .then(if (onItemClick != null) Modifier.clickable { onItemClick(index) } else Modifier)
                     .padding(horizontal = 4.dp)
                     .clearAndSetSemantics {
                         contentDescription = item.description
                         selected = item.isCurrent
+                        if (onItemClick != null) {
+                            role = Role.Tab
+                            onClick { onItemClick(index); true }
+                        }
                     },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),

@@ -128,9 +128,9 @@ private fun bubble(state: SummaryUiState): String {
     }
 }
 
-/** One of TIME / SETS / BESTS: a raised panel with a label over a big number. */
+/** One of TIME / SETS / BESTS (also Home's THIS WEEK): a raised panel with a label over a big number. */
 @Composable
-private fun StatPanel(label: String, value: String, modifier: Modifier) {
+internal fun StatPanel(label: String, value: String, modifier: Modifier) {
     val colors = DinoTheme.colors
     Column(
         modifier

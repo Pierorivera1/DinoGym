@@ -12,6 +12,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -21,6 +22,8 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import io.github.pierorivera1.dinogym.ui.components.BottomBar
 import io.github.pierorivera1.dinogym.ui.components.BottomTab
+import io.github.pierorivera1.dinogym.ui.components.WorkoutBar
+import io.github.pierorivera1.dinogym.ui.components.WorkoutBarUi
 import io.github.pierorivera1.dinogym.ui.exercises.ExerciseEditEntry
 import io.github.pierorivera1.dinogym.ui.exercises.ExerciseEditRoute
 import io.github.pierorivera1.dinogym.ui.exercises.ExerciseLibraryEntry
@@ -77,8 +80,11 @@ fun DinoGymNavigation(appViewModel: AppViewModel = hiltViewModel()) {
         appViewModel.incomingShares.collect { backStack.add(ImportShareRoute(it)) }
     }
 
+    val workoutBar by appViewModel.workoutBar.collectAsStateWithLifecycle()
     AppShell(
         tab = tabFor(backStack.last()),
+        workoutBar = workoutBar,
+        onOpenWorkout = { backStack.openWorkout() },
         onTabClick = { backStack.openTab(it) },
         onStartClick = {
             appViewModel.start(onStarted = { backStack.openWorkout() }, onNothingToStart = { backStack.openTab(BottomTab.HOME) })
@@ -97,8 +103,6 @@ fun DinoGymNavigation(appViewModel: AppViewModel = hiltViewModel()) {
                         onWorkoutStarted = { backStack.openWorkout() },
                         onEditRoutine = { backStack.add(RoutineEditRoute(it)) },
                         onOpenSettings = { if (backStack.last() == HomeRoute) backStack.add(SettingsRoute) },
-                        // On top of Home, so Back returns to Home.
-                        onOpenSession = { if (backStack.last() == HomeRoute) backStack.add(SessionRoute(it)) },
                     )
                 }
                 entry<ProgramsRoute> {
@@ -204,18 +208,24 @@ fun DinoGymNavigation(appViewModel: AppViewModel = hiltViewModel()) {
 
 /**
  * The shell's layout without any state: [content] above the bottom bar, which shows only
- * when [tab] is not null. Screenshot tests use it to draw a screen with the bar.
+ * when [tab] is not null; with a workout open, [workoutBar] sits on top of the bottom bar.
+ * Screenshot tests use it to draw a screen with the bar.
  */
 @Composable
 fun AppShell(
     tab: BottomTab?,
     onTabClick: (BottomTab) -> Unit,
     onStartClick: () -> Unit,
+    workoutBar: WorkoutBarUi? = null,
+    onOpenWorkout: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().background(DinoTheme.colors.bg)) {
         Box(Modifier.weight(1f)) { content() }
-        if (tab != null) BottomBar(selected = tab, onTabClick = onTabClick, onStartClick = onStartClick)
+        if (tab != null) {
+            if (workoutBar != null) WorkoutBar(workoutBar, onOpenWorkout)
+            BottomBar(selected = tab, onTabClick = onTabClick, onStartClick = onStartClick)
+        }
     }
 }
 

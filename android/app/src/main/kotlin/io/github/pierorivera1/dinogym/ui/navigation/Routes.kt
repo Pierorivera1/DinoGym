@@ -38,14 +38,11 @@ data class SummaryRoute(val sessionId: String) : NavKey
 
 /**
  * The screens to put on top of Home when the app starts, so a workout survives a restart:
- * the active exercise when a session is in progress, plus the rest screen when a rest is
- * still running. Nothing when no workout is open.
+ * the active exercise when a session is in progress (a running rest shows inside it).
+ * Nothing when no workout is open.
  */
-fun resumeScreens(workoutInProgress: Boolean, restRunning: Boolean): List<NavKey> = when {
-    !workoutInProgress -> emptyList()
-    restRunning -> listOf(WorkoutRoute, RestRoute)
-    else -> listOf(WorkoutRoute)
-}
+fun resumeScreens(workoutInProgress: Boolean): List<NavKey> =
+    if (workoutInProgress) listOf(WorkoutRoute) else emptyList()
 
 /** The route each bottom bar tab opens. */
 fun BottomTab.route(): NavKey = when (this) {

@@ -30,7 +30,6 @@ class ReminderContentTest {
         routineName = "Pull",
         exercises = listOf(row(ExerciseKind.REPS, 4), row(ExerciseKind.REPS, 3), row(ExerciseKind.SHOW_ONLY, 1)),
         inProgress = false,
-        lastSetOne = null,
     )
 
     private fun home(next: HomeNext?, lastOn: LocalDate? = null) = HomeUiState(
