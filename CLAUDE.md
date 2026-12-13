@@ -74,7 +74,8 @@ Do not claim the emulator proves reliability, security or performance. It proves
 - Review worktree changes and check for conflicts before integrating them into `main`. Resolve conflicts without discarding existing work, run relevant checks, and merge the completed work into `main`.
 - Do not spawn sub-agents or multi-agent panels for work a single agent can finish in one pass.
 - Delegate when a task has independent parts that can clearly finish faster in parallel. Give each agent a bounded task and the context it needs, then review and integrate its results.
-- The main orchestrator is Fable 5.2. Sub-agents use Opus 5.5 with medium reasoning effort, unless Piero specifies another model. If the tool cannot select it, state the limitation.
+- The main orchestrator is Opus 5.5 (medium effort, sometimes high). Sub-agents use Opus 5.5 with medium reasoning effort, unless Piero specifies another model. If the tool cannot select it, state the limitation.
+- Sub-agents run the same model as the main thread, so delegating one task saves nothing. Do single-pass work directly; spawn agents only for independent parts that run in parallel.
 - Sub-agents follow the same CPU limits as everyone else: no parallel heavy builds or test runs across agents.
 - Skill-provided agent presets do not override these delegation, model, or reasoning defaults.
 - Use sub-agents to conserve the main thread's context when useful. When a separate T3 Code thread would help, suggest a handoff with the current decisions, relevant files, and remaining work. You can create a new thread whenever you need to delegate work.
