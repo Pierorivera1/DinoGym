@@ -16,6 +16,7 @@ import io.github.pierorivera1.dinogym.ui.home.HomeProgram
 import io.github.pierorivera1.dinogym.ui.home.HomeScreen
 import io.github.pierorivera1.dinogym.ui.home.HomeUiState
 import io.github.pierorivera1.dinogym.ui.home.LastWorkout
+import io.github.pierorivera1.dinogym.ui.home.WeekStats
 import io.github.pierorivera1.dinogym.ui.theme.DinoTheme
 import io.github.pierorivera1.dinogym.ui.theme.ThemeMode
 import io.github.pierorivera1.dinogym.ui.workout.ActiveExerciseUi
@@ -269,6 +270,7 @@ private object SampleData {
             ),
         ),
         lastWorkout = LastWorkout("Lower", LocalDate.of(2026, 11, 14), "s1"),
+        week = WeekStats(workouts = 3, sets = 41, minutes = 175),
     )
 
     fun homeRestDay(spanish: Boolean) = HomeUiState(

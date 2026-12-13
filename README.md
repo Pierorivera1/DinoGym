@@ -28,7 +28,7 @@
 DinoGym logs workouts on the phone with no connection needed, then syncs them through a Go API on AWS Lambda when it can. Sign-in, sync between devices, shareable routines, push reminders and a web dashboard all sit on a serverless stack that Terraform manages and that costs under $10 a month. Every pull request is tested against the AWS Emulator before anything touches real AWS. GitHub Actions deploys with OIDC, so no long-lived AWS keys exist anywhere.
 
 <p align="center">
-  <img src="docs/images/app-home.png" alt="Home screen with the next routine in the cycle and a start button" width="240">
+  <img src="docs/images/app-home.png" alt="Home screen with the cycle strip on top, the next routine with a start button, and this week's workouts, sets and time" width="240">
   <img src="docs/images/app-workout.png" alt="Active exercise with sets pre-filled from the last session and the rest timer" width="240">
   <img src="docs/images/app-stats.png" alt="Progress chart of the best first set for one exercise" width="240">
 </p>
