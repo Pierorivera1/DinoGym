@@ -57,10 +57,8 @@
     <string name="end_save">GUARDAR Y TERMINAR</string>
     <string name="end_discard">DESCARTAR</string>
     <string name="end_keep_going">SEGUIR</string>
-    <string name="end_leave">VOLVER A LA APP</string>
-    <string name="end_leave_hint">El entreno sigue abierto. Retómalo desde Inicio.</string>
+    <string name="cd_back_to_app">volver a la app, el entreno sigue abierto</string>
 
-    <string name="rest_next_set">%1$s, serie %2$d de %3$d</string>
 
     <string name="picker_title">DESCANSO</string>
     <string name="picker_scope">%1$s · se aplica a este ejercicio en la rutina %2$s</string>
@@ -92,4 +90,5 @@
     <string name="summary_vs_last">VS ANTERIOR</string>
     <string name="summary_next">Sigue en tu ciclo:</string>
     <string name="summary_next_rest">DESCANSO</string>
+    <string name="workout_bar_resume">volver al entreno</string>
 </resources>

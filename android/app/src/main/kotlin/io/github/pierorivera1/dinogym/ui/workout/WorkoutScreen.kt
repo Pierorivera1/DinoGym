@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -38,7 +39,8 @@ import io.github.pierorivera1.dinogym.R
 import io.github.pierorivera1.dinogym.domain.model.ExerciseKind
 import io.github.pierorivera1.dinogym.domain.rules.PreFill
 import io.github.pierorivera1.dinogym.ui.components.ActiveSetCard
-import io.github.pierorivera1.dinogym.ui.components.DangerIconButton
+import io.github.pierorivera1.dinogym.ui.components.PixelIcon
+import io.github.pierorivera1.dinogym.ui.components.SecondaryIconButton
 import io.github.pierorivera1.dinogym.ui.components.ExerciseTile
 import io.github.pierorivera1.dinogym.ui.components.PrimaryButton
 import io.github.pierorivera1.dinogym.ui.components.RaisedBox
@@ -49,6 +51,8 @@ import io.github.pierorivera1.dinogym.ui.components.dottedBorder
 import io.github.pierorivera1.dinogym.ui.components.mutedOnSelected
 import io.github.pierorivera1.dinogym.ui.components.shrinkToFit
 import io.github.pierorivera1.dinogym.ui.theme.DinoTheme
+import io.github.pierorivera1.dinogym.ui.theme.SteppedShape
+import io.github.pierorivera1.dinogym.ui.theme.steppedBorder
 
 /**
  * Every tap the active exercise screen reports, grouped so the screen's signature stays short.
@@ -87,7 +91,7 @@ data class WorkoutActions(
     val onRestPlus: () -> Unit = {},
     val onSkipRest: () -> Unit = {},
     val onOpenRest: () -> Unit = {},
-    /** BACK TO APP in the end sheet: Home, with the workout still open. */
+    /** ← in the top bar (and system Back): Home, with the workout still open. */
     val onLeave: () -> Unit = {},
 ) {
     companion object {
@@ -114,7 +118,7 @@ fun WorkoutScreen(state: WorkoutUiState, actions: WorkoutActions, modifier: Modi
                 .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            WorkoutTopBar(state.routineName, state.elapsedSeconds, actions.onEnd)
+            WorkoutTopBar(state.routineName, state.elapsedSeconds, onBack = actions.onLeave, onEnd = actions.onEnd)
             val exercise = state.exercise
             if (state.isLoading || (exercise == null && !state.isPastEnd)) return@Column
             // Decision 131: no auto-finish. A complete exercise, or past the last one, ends in
@@ -157,12 +161,20 @@ fun WorkoutScreen(state: WorkoutUiState, actions: WorkoutActions, modifier: Modi
     }
 }
 
-/** The top bar shared by the active exercise and the rest timer: ✕, routine name, elapsed time. */
+/**
+ * The top bar shared by the active exercise and the rest timer (decision 133): ← goes back to
+ * the app with the workout still open; the routine name; the elapsed time with a small ✕, which
+ * opens the end sheet (SAVE AND FINISH, DISCARD).
+ */
 @Composable
-internal fun WorkoutTopBar(routineName: String, elapsedSeconds: Long, onEnd: () -> Unit) {
+internal fun WorkoutTopBar(routineName: String, elapsedSeconds: Long, onBack: () -> Unit, onEnd: () -> Unit) {
     val colors = DinoTheme.colors
-    Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-        DangerIconButton(stringResource(R.string.cd_end_workout), onEnd)
+    Row(
+        Modifier.fillMaxWidth().height(56.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SecondaryIconButton(R.drawable.ic_px_back, stringResource(R.string.cd_back_to_app), onBack)
         val titleStyle = DinoTheme.type.title.copy(fontSize = 24.sp, lineHeight = 28.sp)
         Text(
             routineName.uppercase(),
@@ -175,19 +187,32 @@ internal fun WorkoutTopBar(routineName: String, elapsedSeconds: Long, onEnd: () 
             autoSize = shrinkToFit(titleStyle, min = 16.sp),
             modifier = Modifier.weight(1f).semantics { heading() },
         )
-        // 64dp fits `12:34`; past an hour (`1:05:23`) or with a large font the cell grows up to
-        // 96dp and then shrinks the text, instead of wrapping the clock onto a second line.
-        val clockStyle = DinoTheme.type.button
-        Text(
-            WorkoutFormat.clock(elapsedSeconds),
-            style = clockStyle,
-            color = colors.muted,
-            textAlign = TextAlign.End,
-            maxLines = 1,
-            softWrap = false,
-            autoSize = shrinkToFit(clockStyle, min = 11.sp),
-            modifier = Modifier.widthIn(min = 64.dp, max = 96.dp),
-        )
+        // Not raised, with the `danger` border like the old ✕, so it does not invite a casual tap.
+        val endDescription = stringResource(R.string.cd_end_workout)
+        Row(
+            Modifier
+                .height(48.dp)
+                .clip(SteppedShape)
+                .steppedBorder(colors.danger)
+                .clickable(role = Role.Button, onClickLabel = endDescription, onClick = onEnd)
+                .padding(horizontal = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Up to 84dp, then the text shrinks: `1:05:23` or a large font never wraps.
+            val clockStyle = DinoTheme.type.button
+            Text(
+                WorkoutFormat.clock(elapsedSeconds),
+                style = clockStyle,
+                color = colors.outline,
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                softWrap = false,
+                autoSize = shrinkToFit(clockStyle, min = 11.sp),
+                modifier = Modifier.widthIn(max = 84.dp),
+            )
+            PixelIcon(R.drawable.ic_px_close, colors.danger, size = 16.dp)
+        }
     }
 }
 
@@ -363,7 +388,7 @@ private fun NextBox(next: NextExerciseUi?) {
 }
 
 /**
- * The running rest in a small box where NEXT goes: `REST 1:23`, −15s, +15s and SKIP.
+ * The running rest in a box where NEXT goes: the countdown, the exercise it leads to, −15s, +15s and SKIP.
  * Tapping the time opens the full rest screen.
  */
 @Composable
@@ -388,15 +413,22 @@ private fun RestBox(rest: InlineRestUi, actions: WorkoutActions) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(R.string.label_rest), style = DinoTheme.type.label, color = colors.muted, maxLines = 1)
-            val timeStyle = DinoTheme.type.numberXl.copy(fontSize = 30.sp, lineHeight = 30.sp)
+            val timeStyle = DinoTheme.type.numberXl.copy(fontSize = 40.sp, lineHeight = 40.sp)
             Text(
                 WorkoutFormat.countdown(rest.remainingSeconds),
                 style = timeStyle,
                 color = colors.outline,
                 maxLines = 1,
                 softWrap = false,
-                autoSize = shrinkToFit(timeStyle, min = 18.sp),
+                autoSize = shrinkToFit(timeStyle, min = 20.sp),
+            )
+            Text(
+                rest.nextName,
+                style = DinoTheme.type.body.copy(fontSize = 13.sp, lineHeight = 16.sp),
+                color = colors.muted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
         }
         val less = stringResource(R.string.cd_rest_minus)
@@ -450,7 +482,7 @@ private fun Sheet(state: WorkoutUiState, actions: WorkoutActions) {
             onClose = actions.onCloseSheet,
         )
         is WorkoutSheet.Weight -> WeightEntrySheet(sheet, actions.onSaveWeight, actions.onCloseSheet)
-        WorkoutSheet.End -> EndWorkoutSheet(state.loggedSetCount, actions.onSaveAndFinish, actions.onDiscard, actions.onCloseSheet, actions.onLeave)
+        WorkoutSheet.End -> EndWorkoutSheet(state.loggedSetCount, actions.onSaveAndFinish, actions.onDiscard, actions.onCloseSheet)
         WorkoutSheet.ExerciseList -> ExerciseListSheet(state.routineName, state.exercises, actions.onGoTo, actions.onCloseSheet)
     }
 }

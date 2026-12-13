@@ -13,9 +13,8 @@ import io.github.pierorivera1.dinogym.timer.RestCountdown
 /**
  * The active exercise as a navigation entry: connects [WorkoutViewModel] to [WorkoutScreen].
  * [onOpenRest] opens the full rest screen when the rest box's time is tapped; [onExit] goes
- * Home (after a discard, or BACK TO APP with the workout still open). It also
- * turns its events into navigation and haptics, and makes system Back act like ✕ (or close a sheet),
- * so a workout is never left by accident.
+ * Home (after a discard, or ← with the workout still open). It also
+ * turns its events into navigation and haptics, and makes system Back close a sheet or act like ←.
  */
 @Composable
 fun WorkoutEntry(
@@ -39,7 +38,7 @@ fun WorkoutEntry(
             }
         }
     }
-    BackHandler(onBack = viewModel::onBack)
+    BackHandler { if (!viewModel.closeSheetIfOpen()) exit() }
 
     WorkoutScreen(
         state = state,

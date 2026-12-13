@@ -55,7 +55,6 @@ fun EndWorkoutSheet(
     onSaveAndFinish: () -> Unit,
     onDiscard: () -> Unit,
     onKeepGoing: () -> Unit,
-    onLeave: () -> Unit,
 ) {
     val colors = DinoTheme.colors
     WindowSheet(stringResource(R.string.end_title), onKeepGoing, stringResource(R.string.cd_close)) {
@@ -80,14 +79,6 @@ fun EndWorkoutSheet(
             DangerTextButton(stringResource(R.string.end_discard), onDiscard, Modifier.weight(1f))
             SecondaryButton(stringResource(R.string.end_keep_going), onKeepGoing, Modifier.weight(1f))
         }
-        // Leaves the workout open: Home offers RESUME, and the rest of the app (Settings,
-        // Stats) can be used meanwhile.
-        SecondaryButton(stringResource(R.string.end_leave), onLeave, Modifier.fillMaxWidth(), icon = R.drawable.ic_px_home)
-        Text(
-            stringResource(R.string.end_leave_hint),
-            style = DinoTheme.type.body.copy(fontSize = 13.sp, lineHeight = 18.sp),
-            color = colors.muted,
-        )
     }
 }
 

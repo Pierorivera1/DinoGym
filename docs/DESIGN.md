@@ -49,28 +49,30 @@ The build order in [ARCHITECTURE.md](ARCHITECTURE.md) is arranged so the code th
 
 ## Tokens
 
+Night was softened in decision 133 (lifted background, ~87% white text, desaturated accents); the older mocks still show the first Night palette.
+
 The Compose theme is a custom `DinoColors` object provided through a `CompositionLocal`. M3's `ColorScheme` is filled from these values so stock components behave, but screens read `DinoTheme.colors`. There is no dynamic colour.
 
 | Token | Night | Day | Used for |
 |---|---|---|---|
-| `bg` | `#0C0915` | `#FBF3E8` | Screen background, text box fill |
-| `surface` | `#1C1430` | `#FFFDF8` | Cards, sheets, the bottom bar |
-| `surface2` | `#2A1F45` | `#F3E6D6` | Icon tiles, stepper buttons, dotted dividers, sheet title bar (Night) |
-| `outline` | `#F4F2F7` | `#33213F` | Borders and main text |
-| `muted` | `#A39BB6` | `#7A6684` | Labels, secondary text |
-| `faint` | `#6E6584` | `#7A6684` | Picker items two steps from the selection (decoration only) |
-| `primary` | `#A98BFF` | `#6B4FC8` | Main action fill, progress blocks, chart line |
-| `onPrimary` | `#0C0915` | `#FBF3E8` | Text and icons on `primary` |
-| `select` | `#F5D23A` | `#FBDA61` | Selected item, current step, "new best" tag |
-| `onSelect` | `#0C0915` | `#33213F` | Text on `select` |
-| `action` | `#F0A030` | `#33213F` | Border of secondary buttons and nav tabs |
-| `danger` | `#FF4D4D` | `#B8326A` | End workout, delete, errors |
-| `success` | `#5CD27A` | `#2F7D45` | Completed set, improvement |
-| `shadow` | `#4A3A80` | `#33213F` | Hard 4dp shadow on floating elements |
-| `bandHigh` | white 22% | white 60% | Top band of raised components |
-| `bandLow` | black 45% | `#33213F` 25% | Bottom band of raised components |
-| `scrim` | `#0C0915` 78% | `#33213F` 55% | Behind sheets and dialogs |
-| `bestRow` | `#5CD27A` 14% | `#E3F3E6` | Row background for an improved exercise in the summary |
+| `bg` | `#17141F` | `#FBF3E8` | Screen background, text box fill |
+| `surface` | `#221E2C` | `#FFFDF8` | Cards, sheets, the bottom bar |
+| `surface2` | `#2F2A3B` | `#F3E6D6` | Icon tiles, stepper buttons, dotted dividers, sheet title bar (Night) |
+| `outline` | `#DDD8E4` | `#33213F` | Borders and main text |
+| `muted` | `#A59EB3` | `#7A6684` | Labels, secondary text |
+| `faint` | `#6F6880` | `#7A6684` | Picker items two steps from the selection (decoration only) |
+| `primary` | `#B4A0F0` | `#6B4FC8` | Main action fill, progress blocks, chart line |
+| `onPrimary` | `#17141F` | `#FBF3E8` | Text and icons on `primary` |
+| `select` | `#E6CC6E` | `#FBDA61` | Selected item, current step, "new best" tag |
+| `onSelect` | `#17141F` | `#33213F` | Text on `select` |
+| `action` | `#DDAE6E` | `#33213F` | Border of secondary buttons and nav tabs |
+| `danger` | `#EC8585` | `#B8326A` | End workout, delete, errors |
+| `success` | `#86CC97` | `#2F7D45` | Completed set, improvement |
+| `shadow` | `#09070D` | `#33213F` | Hard 4dp shadow on floating elements |
+| `bandHigh` | white 12% | white 60% | Top band of raised components |
+| `bandLow` | black 30% | `#33213F` 25% | Bottom band of raised components |
+| `scrim` | `#09070D` 72% | `#33213F` 55% | Behind sheets and dialogs |
+| `bestRow` | `#86CC97` 12% | `#E3F3E6` | Row background for an improved exercise in the summary |
 
 Day-only decorative fills: `pink #F2B6C6`, `teal #9FDCD4` (sheet title bar in Day). Text on them is always `outline`.
 
@@ -152,9 +154,11 @@ Pixelify Sans covers á é í ó ú ü ñ ¿ ¡ in both cases (checked on the st
 
 These record behaviour shown in the approved mocks.
 
-- **Home:** the Up next card lists every exercise as `sets × reps`; an edit button on the card opens the routine editor (fixes the version 1 complaint about finding edit); START and SKIP; cycle strip, where tapping a step makes it today's (decision 132). The mascot text box and the last workout row were removed at the owner's request (decision 132).
-- **Active exercise:** top bar with ✕ (end), routine name and elapsed time; `EXERCISE n/N` stat bar; exercise tile, name and `sets × reps · last time`; done sets as set rows; the active set card pre-filled with last session's number; LOG SET; a row of rest time (opens the picker), NOTE and SKIP; NEXT exercise at the bottom, replaced by a small rest box (`REST 1:23`, −15s, +15s, SKIP) while a rest runs (decision 132). The ✕ sheet adds BACK TO APP, which leaves the workout open. The weight field appears only for Gym programs or when turned on for the exercise (decision 26).
+- **Home:** the cycle strip first, under the header, with `GYM · 2 OF 7`; tapping a step makes it today's (decision 132), and it never moves when the card below changes height (decision 133). Then the Up next card: every exercise as `sets × reps`; an edit button opens the routine editor (fixes the version 1 complaint about finding edit); START and SKIP. On a rest day the card says to recover or tap the cycle to train, previews the routine after it (muted rows) and has REST DONE. Then THIS WEEK: WORKOUTS, SETS and TIME panels since Monday. The mascot text box and the last workout row were removed (decision 132).
+- **Active exercise:** top bar with ← (back to the app, the workout stays open), routine name, and the elapsed time with a small ✕ in a `danger` box, which opens the end sheet (decision 133); `EXERCISE n/N` stat bar; exercise tile, name and `sets × reps · last time`; done sets as set rows; the active set card pre-filled with last session's number; LOG SET; a row of rest time (opens the picker), NOTE and SKIP; NEXT exercise at the bottom, replaced by a rest box (the countdown in 40sp, the exercise it leads to, −15s, +15s, SKIP) while a rest runs (decisions 132 and 133). The weight field appears only for Gym programs or when turned on for the exercise (decision 26).
 - **Rest time picker:** opened from the rest button. Applies to that exercise in that routine. Shortcuts: 1:30 isolation, 2:30 compound (TRAINING.md defaults).
+- **Workout bar (decision 133):** while a workout is open, a 64dp `surface2` bar sits on top of the bottom bar on every tab: during a rest the countdown in 40sp and the next exercise, otherwise the routine and elapsed time; tapping it returns to the workout.
+- **Rest notification (decision 133):** a custom view with the countdown large and the next exercise's name, nothing else.
 - **Rest timer:** opened by tapping the time in the rest box (decision 132). `numberXl` timer, 10-block bar, −15s / +15s, mascot text box with what comes next, SKIP REST, and a note that it keeps running with the screen off (a notification countdown and an alarm, decision 42).
 - **Summary:** title, routine and duration, text box naming any new best, TIME / SETS / BESTS panels, set-1 reps per exercise against last time (`=` or `▲ +n`), next step in the cycle, EDIT and FINISH.
 

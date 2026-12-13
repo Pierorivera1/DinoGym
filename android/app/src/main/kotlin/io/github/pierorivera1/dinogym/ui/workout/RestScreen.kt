@@ -53,7 +53,7 @@ data class RestActions(
     val onSaveAndFinish: () -> Unit,
     val onDiscard: () -> Unit,
     val onCloseEnd: () -> Unit,
-    /** BACK TO APP in the end sheet. */
+    /** ← in the top bar: Home, with the workout still open. */
     val onLeave: () -> Unit = {},
     /** UNDO after LOG SET (decision 131), with the set's id. */
     val onUndo: (String) -> Unit = {},
@@ -85,7 +85,7 @@ fun RestScreen(state: RestUiState, actions: RestActions, modifier: Modifier = Mo
                 .navigationBarsPadding()
                 .padding(start = 16.dp, end = 16.dp, bottom = 20.dp),
         ) {
-            WorkoutTopBar(state.routineName, state.elapsedSeconds, actions.onEnd)
+            WorkoutTopBar(state.routineName, state.elapsedSeconds, onBack = actions.onLeave, onEnd = actions.onEnd)
             // The scroll clips, so it ends under the text box's 4dp hard shadow and the 16dp gap
             // above SKIP REST is split around that edge, in whole pixels so nothing moves.
             val density = LocalDensity.current
@@ -153,7 +153,7 @@ fun RestScreen(state: RestUiState, actions: RestActions, modifier: Modifier = Mo
             )
         }
         if (state.showEndSheet) {
-            EndWorkoutSheet(state.loggedSetCount, actions.onSaveAndFinish, actions.onDiscard, actions.onCloseEnd, actions.onLeave)
+            EndWorkoutSheet(state.loggedSetCount, actions.onSaveAndFinish, actions.onDiscard, actions.onCloseEnd)
         }
     }
 }

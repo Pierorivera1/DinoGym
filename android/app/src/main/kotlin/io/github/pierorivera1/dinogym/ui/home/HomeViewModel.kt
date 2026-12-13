@@ -44,16 +44,22 @@ class HomeViewModel @Inject constructor(
     val state: StateFlow<HomeUiState> = combine(
         programRepository.observeActiveProgram(),
         workoutRepository.observeInProgressSession(),
-        historyRepository.observeLastFinishedSession(),
-    ) { program, inProgress, last -> Triple(program, inProgress, last) }
-        .flatMapLatest { (program, inProgress, last) ->
-            // The routine to list: the one in progress, else the next step's (null on a rest day).
-            val routineId = inProgress?.routineId ?: program?.nextStep?.step?.routineId
+        historyRepository.observeFinishedSessions(),
+    ) { program, inProgress, finished -> Triple(program, inProgress, finished) }
+        .flatMapLatest { (program, inProgress, finished) ->
+            // The routine to list: the one in progress, else the next step's; on a rest day,
+            // the routine after it, for the rest day card's preview.
+            val routineId = inProgress?.routineId ?: program?.nextStep?.step?.routineId ?: program?.let { p ->
+                p.cycle.getOrNull((p.nextIndex + 1) % p.cycle.size.coerceAtLeast(1))?.step?.routineId
+            }
+            val today = today()
+            val week = HomeStateMapper.weekStats(finished, today, zone)
+            val last = finished.firstOrNull()
             if (routineId == null) {
-                flowOf(HomeStateMapper.map(today(), zone, program, inProgress, last, null))
+                flowOf(HomeStateMapper.map(today, zone, program, inProgress, last, null).copy(week = week))
             } else {
                 routineRepository.observeRoutine(routineId).map { routine ->
-                    HomeStateMapper.map(today(), zone, program, inProgress, last, routine)
+                    HomeStateMapper.map(today, zone, program, inProgress, last, routine).copy(week = week)
                 }
             }
         }

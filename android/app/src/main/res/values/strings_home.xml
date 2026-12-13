@@ -24,8 +24,11 @@
     <string name="home_start">START %1$s</string>
     <string name="home_resume">RESUME %1$s</string>
     <string name="home_rest_title">REST DAY</string>
-    <string name="home_rest_then">Then: %1$s</string>
     <string name="home_rest_done">REST DONE</string>
+    <string name="home_rest_hint">Recover today. Tap a day in the cycle to train something else.</string>
+    <string name="home_rest_after">AFTER REST · %1$s</string>
+    <string name="home_this_week">THIS WEEK</string>
+    <string name="home_week_workouts">WORKOUTS</string>
     <string name="home_no_program_title">NO PROGRAM</string>
 
     <string name="home_cycle_rest" translatable="false">ZZZ</string>

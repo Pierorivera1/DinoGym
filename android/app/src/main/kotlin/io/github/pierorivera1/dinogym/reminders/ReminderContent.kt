@@ -2,12 +2,10 @@ package io.github.pierorivera1.dinogym.reminders
 
 import io.github.pierorivera1.dinogym.data.repository.SessionListItem
 import io.github.pierorivera1.dinogym.ui.home.HomeNext
+import io.github.pierorivera1.dinogym.ui.home.HomeStateMapper
 import io.github.pierorivera1.dinogym.ui.home.HomeUiState
-import java.time.DayOfWeek
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.temporal.TemporalAdjusters
 
 /** The server's message kinds (decision 104). */
 enum class ReminderKind(val wire: String) {
@@ -54,23 +52,13 @@ object ReminderContent {
      * and the routine up next. With no workouts and nothing up next there is nothing to say.
      */
     fun weekly(home: HomeUiState, finished: List<SessionListItem>, today: LocalDate, zone: ZoneId): ReminderNotice? {
-        val weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-        val week = finished.filter {
-            val day = Instant.ofEpochMilli(it.session.startedAt).atZone(zone).toLocalDate()
-            !day.isBefore(weekStart) && !day.isAfter(today)
-        }
+        val week = HomeStateMapper.weekStats(finished, today, zone)
         val upNext = when (val next = home.program?.next) {
             is HomeNext.Workout -> next.routineName
             is HomeNext.RestDay -> next.followingRoutine
             else -> null
         }
-        if (week.isEmpty()) return upNext?.let { ReminderNotice.EmptyWeek(it) }
-        val millis = week.sumOf { item -> item.session.endedAt?.let { (it - item.session.startedAt).coerceAtLeast(0) } ?: 0L }
-        return ReminderNotice.Week(
-            workouts = week.size,
-            sets = week.sumOf { it.setCount },
-            minutes = millis / 60_000,
-            upNext = upNext,
-        )
+        if (week.workouts == 0) return upNext?.let { ReminderNotice.EmptyWeek(it) }
+        return ReminderNotice.Week(workouts = week.workouts, sets = week.sets, minutes = week.minutes, upNext = upNext)
     }
 }

@@ -1,11 +1,9 @@
 package io.github.pierorivera1.dinogym.ui.workout
 
-import android.app.Application
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import io.github.pierorivera1.dinogym.R
 import io.github.pierorivera1.dinogym.data.repository.ActiveWorkout
 import io.github.pierorivera1.dinogym.data.repository.RoutineRepository
 import io.github.pierorivera1.dinogym.data.repository.WeightStepRepository
@@ -67,7 +65,6 @@ class WorkoutViewModel @Inject constructor(
     private val restTimer: RestTimer,
     private val weightSteps: WeightStepRepository,
     private val setUndo: LoggedSetUndo,
-    private val app: Application,
     clock: Clock,
     savedState: SavedStateHandle,
 ) : ViewModel() {
@@ -220,7 +217,7 @@ class WorkoutViewModel @Inject constructor(
             val rest = ex.routineExercise.restSeconds
             if (rest > 0 && WorkoutRules.restsAfterLog(position, next, progress)) {
                 // The rest runs in the small box at the bottom of this screen, not on its own screen.
-                restTimer.start(rest, nextLabel(w, next, progress[next].logged + 1))
+                restTimer.start(rest, nextLabel(w, next))
             }
         }
     }
@@ -277,11 +274,9 @@ class WorkoutViewModel @Inject constructor(
     fun undoTimedOut(setId: String) = setUndo.expire(setId)
 
     /** "Pull-ups, set 2 of 2", for the rest notification and the rest screen. */
-    private fun nextLabel(w: ActiveWorkout, position: Int, setIndex: Int): String {
-        val next = w.exercises.getOrNull(position) ?: return ""
-        if (next.exercise.kind == ExerciseKind.SHOW_ONLY) return next.exercise.name
-        return app.getString(R.string.rest_next_set, next.exercise.name, setIndex, next.routineExercise.sets)
-    }
+    /** What the rest leads to: just the exercise's name (decision 133), for the notification, the rest box and bar. */
+    private fun nextLabel(w: ActiveWorkout, position: Int): String =
+        w.exercises.getOrNull(position)?.exercise?.name.orEmpty()
 
     fun openRestPicker() {
         val ex = workout?.currentExercise ?: return
@@ -343,9 +338,11 @@ class WorkoutViewModel @Inject constructor(
         sheet.value = WorkoutSheet.None
     }
 
-    /** System Back: closes an open sheet, otherwise asks to end the workout (like ✕). */
-    fun onBack() {
-        if (sheet.value != WorkoutSheet.None) closeSheet() else requestEnd()
+    /** System Back: closes an open sheet and returns true, or returns false (then Back leaves, like ←). */
+    fun closeSheetIfOpen(): Boolean {
+        if (sheet.value == WorkoutSheet.None) return false
+        closeSheet()
+        return true
     }
 
     /** SAVE AND FINISH in the end sheet. */
@@ -385,5 +382,5 @@ class WorkoutViewModel @Inject constructor(
 internal fun inlineRest(rest: RestTimerState?, nowMillis: Long): InlineRestUi? {
     rest ?: return null
     val remaining = RestCountdown.remainingSeconds(rest.endsAtMillis, nowMillis)
-    return if (remaining > 0) InlineRestUi(remaining, rest.totalSeconds) else null
+    return if (remaining > 0) InlineRestUi(remaining, rest.totalSeconds, rest.nextLabel) else null
 }

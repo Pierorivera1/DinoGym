@@ -78,4 +78,30 @@ class HomeStateMapperTest {
     fun `no active program gives the empty state`() {
         assertNull(HomeStateMapper.map(today, ZoneOffset.UTC, null, null, null, null).program)
     }
+
+    @Test
+    fun `a rest day previews the routine after it`() {
+        val upper = RoutineDetail(
+            routine = Routine("upper", "Upper"),
+            items = listOf(RoutineItem(RoutineExercise("u1", "upper", "pullup", 0, 3, 8, 8, 120), exercise("pullup", ExerciseKind.REPS))),
+        )
+        val next = HomeStateMapper.map(today, ZoneOffset.UTC, program(1), null, null, upper).program!!.next as HomeNext.RestDay
+        assertEquals("Upper", next.followingRoutine)
+        assertEquals(listOf("pullup"), next.followingExercises.map { it.name })
+    }
+
+    @Test
+    fun `this week counts workouts, sets and minutes since Monday`() {
+        fun item(day: LocalDate, minutes: Long, sets: Int): SessionListItem {
+            val start = day.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            return SessionListItem(Session("s$day", "pull", "p", start, start + minutes * 60_000, 0), "Pull", sets)
+        }
+        // Today is Monday 16 Nov: Sunday the 15th belongs to last week.
+        val week = HomeStateMapper.weekStats(
+            listOf(item(today, 50, 12), item(today.minusDays(1), 60, 20)),
+            today,
+            ZoneOffset.UTC,
+        )
+        assertEquals(WeekStats(workouts = 1, sets = 12, minutes = 50), week)
+    }
 }

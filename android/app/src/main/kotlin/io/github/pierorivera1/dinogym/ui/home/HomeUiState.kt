@@ -5,9 +5,11 @@ import io.github.pierorivera1.dinogym.data.repository.RoutineDetail
 import io.github.pierorivera1.dinogym.data.repository.SessionListItem
 import io.github.pierorivera1.dinogym.domain.model.ExerciseKind
 import io.github.pierorivera1.dinogym.domain.model.Session
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.TemporalAdjusters
 
 /** Everything Home shows. Built by [HomeStateMapper]; the screen only formats it. */
 data class HomeUiState(
@@ -16,7 +18,12 @@ data class HomeUiState(
     /** Null when no program is active: Home shows its empty state. */
     val program: HomeProgram? = null,
     val lastWorkout: LastWorkout? = null,
+    /** Workouts, sets and time since Monday, for the THIS WEEK panels. */
+    val week: WeekStats = WeekStats(),
 )
+
+/** The week from Monday to today: finished workouts, their sets and the minutes trained. */
+data class WeekStats(val workouts: Int = 0, val sets: Int = 0, val minutes: Long = 0)
 
 /** The active program, its cycle and what comes next. */
 data class HomeProgram(
@@ -45,8 +52,14 @@ sealed interface HomeNext {
         val totalSets: Int get() = exercises.filter { it.kind != ExerciseKind.SHOW_ONLY }.sumOf { it.sets }
     }
 
-    /** A rest day. [followingRoutine] is the routine after it, if any. */
-    data class RestDay(val followingRoutine: String?) : HomeNext
+    /**
+     * A rest day. [followingRoutine] is the routine after it, if any, and [followingExercises]
+     * its exercises, previewed on the rest day card.
+     */
+    data class RestDay(
+        val followingRoutine: String?,
+        val followingExercises: List<HomeExerciseRow> = emptyList(),
+    ) : HomeNext
 
     /** The program has no steps. */
     data object EmptyCycle : HomeNext
@@ -91,22 +104,20 @@ object HomeStateMapper {
             routine != null && (inProgress != null || step?.step?.routineId == routine.routine.id) -> HomeNext.Workout(
                 routineId = routine.routine.id,
                 routineName = routine.routine.name,
-                exercises = routine.items.map {
-                    HomeExerciseRow(
-                        name = it.exercise.name,
-                        kind = it.exercise.kind,
-                        sets = it.routineExercise.sets,
-                        repMin = it.routineExercise.repMin,
-                        repMax = it.routineExercise.repMax,
-                        template = it.exercise.template,
-                    )
-                },
+                exercises = rowsOf(routine),
                 inProgress = inProgress != null,
             )
             step == null -> HomeNext.EmptyCycle
-            step.step.isRestDay -> HomeNext.RestDay(
-                followingRoutine = program.cycle.getOrNull((nextIndex + 1) % program.cycle.size)?.routineName,
-            )
+            step.step.isRestDay -> {
+                val following = program.cycle.getOrNull((nextIndex + 1) % program.cycle.size)
+                HomeNext.RestDay(
+                    followingRoutine = following?.routineName,
+                    followingExercises = routine
+                        ?.takeIf { following?.step?.routineId == it.routine.id }
+                        ?.let(::rowsOf)
+                        .orEmpty(),
+                )
+            }
             // The routine of the next step is still loading (or was deleted).
             else -> HomeNext.EmptyCycle
         }
@@ -122,5 +133,27 @@ object HomeStateMapper {
             ),
             lastWorkout = lastWorkout,
         )
+    }
+
+    private fun rowsOf(routine: RoutineDetail): List<HomeExerciseRow> = routine.items.map {
+        HomeExerciseRow(
+            name = it.exercise.name,
+            kind = it.exercise.kind,
+            sets = it.routineExercise.sets,
+            repMin = it.routineExercise.repMin,
+            repMax = it.routineExercise.repMax,
+            template = it.exercise.template,
+        )
+    }
+
+    /** The week from Monday to [today] in [zone], from the finished sessions. */
+    fun weekStats(finished: List<SessionListItem>, today: LocalDate, zone: ZoneId): WeekStats {
+        val weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val week = finished.filter {
+            val day = Instant.ofEpochMilli(it.session.startedAt).atZone(zone).toLocalDate()
+            !day.isBefore(weekStart) && !day.isAfter(today)
+        }
+        val millis = week.sumOf { item -> item.session.endedAt?.let { (it - item.session.startedAt).coerceAtLeast(0) } ?: 0L }
+        return WeekStats(workouts = week.size, sets = week.sumOf { it.setCount }, minutes = millis / 60_000)
     }
 }

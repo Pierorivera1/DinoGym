@@ -42,7 +42,7 @@ data class WorkoutUiState(
 }
 
 /** The rest countdown on the active exercise screen. */
-data class InlineRestUi(val remainingSeconds: Int, val totalSeconds: Int)
+data class InlineRestUi(val remainingSeconds: Int, val totalSeconds: Int, val nextName: String = "")
 
 /** ONE MORE SET was tapped on a complete exercise: the card is back for set [setIndex]. */
 data class ExtraSet(val exerciseId: String, val setIndex: Int)
